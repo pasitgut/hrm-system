@@ -1,8 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { GET } from "@/app/api/ot/summary/route";
-import { closeDb, resetDb } from "@/tests/setup/db";
-import { createOvertimeRequest, createUser } from "@/tests/setup/factories";
+import { closeDb, db, resetDb } from "@/tests/setup/db";
+import { createEmployee, createOvertimeRequest, createUser } from "@/tests/setup/factories";
+import { employmentStatuses } from "@/lib/db/schema";
 import { COOKIE_NAME, createSessionToken, type SessionPayload } from "@/lib/auth/session";
 
 function sessionFor(user: { id: string; employeeId: string; email: string; role: SessionPayload["role"] }): SessionPayload {
@@ -99,5 +100,57 @@ describe("GET /api/ot/summary", () => {
     expect(payload.scope).toBe("individual");
     expect(payload.employeeId).toBe(employee.id);
     expect(payload.totalApprovedHours).toBe(2);
+  });
+
+  it("excludes resigned/offboarded employees from the company OT summary", async () => {
+    const { user: hrUser, employee: hrEmployee } = await createUser({ role: "hr" });
+    const activeEmployee = await createEmployee({ firstName: "ยังอยู่" });
+    const [formerStatus] = await db.insert(employmentStatuses).values({ name: "พ้นสภาพ" }).returning();
+
+    const resignedMidMonth = await createEmployee({
+      firstName: "ลาออกกลางเดือน",
+      endDate: "2026-09-20",
+      employmentStatusId: formerStatus.id,
+      deletedAt: new Date(),
+    });
+    const formerStub = await createEmployee({
+      firstName: "ลาออกเก่า",
+      endDate: null,
+      employmentStatusId: formerStatus.id,
+      deletedAt: new Date(),
+    });
+    const formerStatusOnly = await createEmployee({
+      firstName: "สถานะพ้นสภาพ",
+      endDate: null,
+      employmentStatusId: formerStatus.id,
+      deletedAt: null,
+    });
+
+    await createOvertimeRequest({
+      employeeId: activeEmployee.id,
+      statusCode: "approved",
+      startAt: new Date("2026-09-10T11:00:00Z"),
+      endAt: new Date("2026-09-10T13:00:00Z"),
+    });
+    await createOvertimeRequest({
+      employeeId: resignedMidMonth.id,
+      statusCode: "approved",
+      startAt: new Date("2026-09-11T11:00:00Z"),
+      endAt: new Date("2026-09-11T14:00:00Z"),
+    });
+
+    const token = await createSessionToken(sessionFor({ id: hrUser.id, employeeId: hrEmployee!.id, email: hrUser.email, role: "hr" }));
+    const response = await summaryRequest("?month=2026-09", token);
+    const payload = await response.json();
+
+    expect(response.status).toBe(200);
+    const ids = payload.byEmployee.map((row: { employeeId: string }) => row.employeeId);
+    expect(ids).toContain(hrEmployee!.id);
+    expect(ids).toContain(activeEmployee.id);
+    expect(ids).not.toContain(resignedMidMonth.id);
+    expect(ids).not.toContain(formerStub.id);
+    expect(ids).not.toContain(formerStatusOnly.id);
+    expect(payload.totalApprovedHours).toBe(2);
+    expect(payload.requestCount).toBe(1);
   });
 });

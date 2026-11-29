@@ -43,7 +43,7 @@ const DEFAULT_DEDUCTION_ITEMS: EmployeePayrollItem[] = [
   { code: "DDT004", label: "มาสาย", amount: 0, unit: "period", enabled: true },
   { code: "DDT005", label: "ขาดงาน", amount: 0, unit: "period", enabled: true },
   { code: "SYSWELFARE", label: "กองทุนสงเคราะห์ลูกจ้าง", amount: 0, unit: "period", enabled: false },
-  { code: "SYS001", label: "ประกันสังคม", amount: 0, unit: "period", enabled: false },
+  { code: "SYS001", label: "กองทุนประกันสังคม", amount: 0, unit: "period", enabled: false },
   { code: "SYS002", label: "ภาษี", amount: 0, unit: "period", enabled: false },
   { code: "DDT006", label: "กองทุนสำรองเลี้ยงชีพ", amount: 0, unit: "period", enabled: false },
   { code: "DDT009", label: "กองทุนกู้ยืม", amount: 0, unit: "period", enabled: false },
@@ -70,27 +70,48 @@ function normalizeItems(value: unknown, defaults: EmployeePayrollItem[]): Employ
     leave: "DDT003",
     late: "DDT004",
     absence: "DDT005",
+    SSO: "SYS001",
     social_security: "SYS001",
     tax: "SYS002",
     provident_fund: "DDT006",
     loan: "DDT009",
   };
-  const normalized = value.flatMap((item) => {
-    if (!item || typeof item !== "object") return [];
+  const defaultCodes = new Set(defaults.map((item) => item.code));
+  const savedByCode = new Map<string, EmployeePayrollItem>();
+  const customItems: EmployeePayrollItem[] = [];
+
+  for (const item of value) {
+    if (!item || typeof item !== "object") continue;
     const row = item as Record<string, unknown>;
-    if (typeof row.code !== "string" || typeof row.label !== "string") return [];
+    if (typeof row.code !== "string" || typeof row.label !== "string") continue;
     const code = aliases[row.code] ?? row.code;
     const defaultItem = defaults.find((entry) => entry.code === code);
-    const unit = PAYROLL_VALUE_UNITS.some((option) => option.id === row.unit) ? row.unit as PayrollValueUnit : defaultItem?.unit ?? "period";
-    return [{
+    const unit = PAYROLL_VALUE_UNITS.some((option) => option.id === row.unit)
+      ? row.unit as PayrollValueUnit
+      : defaultItem?.unit ?? "period";
+    const normalizedItem: EmployeePayrollItem = {
       code,
       label: row.label,
       amount: typeof row.amount === "number" && Number.isFinite(row.amount) ? row.amount : defaultItem?.amount ?? 0,
       unit,
       enabled: typeof row.enabled === "boolean" ? row.enabled : defaultItem?.enabled ?? false,
-    }];
-  });
-  return normalized.length ? normalized : defaults.map((item) => ({ ...item }));
+    };
+
+    if (defaultCodes.has(code)) {
+      if (!savedByCode.has(code)) savedByCode.set(code, normalizedItem);
+    } else {
+      customItems.push(normalizedItem);
+    }
+  }
+
+  if (savedByCode.size === 0 && customItems.length === 0) {
+    return defaults.map((item) => ({ ...item }));
+  }
+
+  return [
+    ...defaults.map((defaultItem) => savedByCode.get(defaultItem.code) ?? { ...defaultItem }),
+    ...customItems,
+  ];
 }
 
 export function normalizeEmployeePayrollData(value: unknown): EmployeePayrollData {

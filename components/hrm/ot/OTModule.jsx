@@ -95,7 +95,7 @@ export default function OTModule() {
             <>
               {canManageRates ? (
                 <Button asChild variant="outline" leadingIcon={RiSettings4Line}>
-                  <Link href="/settings">ตั้งค่าเรท OT</Link>
+                  <Link href="/settings?tab=ot-rates">ตั้งค่าเรท OT</Link>
                 </Button>
               ) : null}
               {canOpenApprovals ? (

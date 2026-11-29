@@ -70,12 +70,12 @@ describe("GET /api/payroll", () => {
       pendingOtHours: 1,
       pendingOtRequests: 1,
       approvedLeaveRequests: 1,
-      otAmount: 750,
+      otAmount: 625,
       socialSecurityAmount: 875,
       employerSocialSecurity: 875,
-      incomeTotal: 31250,
+      incomeTotal: 31125,
       deductionTotal: 975,
-      netPay: 30275,
+      netPay: 30150,
     });
 
     const exported = await request("?year=2026&month=9&format=xlsx", token);
@@ -89,7 +89,7 @@ describe("GET /api/payroll", () => {
     const summarySheet = workbook.getWorksheet("สรุปเงินเดือน")!;
     const netPayColumn = (summarySheet.getRow(2).values as unknown[]).indexOf("รับสุทธิ"); // looked up by header, not position
     expect(netPayColumn).toBeGreaterThan(0);
-    expect(summarySheet.getCell(3, netPayColumn).value).toBe(30275);
+    expect(summarySheet.getCell(3, netPayColumn).value).toBe(30150);
     expect(workbook.getWorksheet("รายการรายรับรายหัก")!.getCell("D3").value).toBe("เงินเดือน");
     expect(workbook.getWorksheet("วันลาที่อนุมัติ")!.getCell("C3").value).toBe("ลาป่วย");
 

@@ -4,7 +4,7 @@ import { otRateSettings } from "@/lib/db/schema";
 
 export const DEFAULT_OT_RATE_SETTINGS = {
   weekdayMultiplier: 1.5,
-  holidayMultiplier: 3,
+  holidayMultiplier: 2,
 };
 
 export async function getOtRateSettings() {

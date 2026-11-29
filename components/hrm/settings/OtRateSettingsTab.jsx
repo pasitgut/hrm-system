@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 
-const FALLBACK_RATES = { weekdayMultiplier: "1.5", holidayMultiplier: "3" };
+const FALLBACK_RATES = { weekdayMultiplier: "1.5", holidayMultiplier: "2" };
 
 export function OtRateSettingsTab() {
   const [rates, setRates] = useState(FALLBACK_RATES);
+  const [applyToAllEmployees, setApplyToAllEmployees] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -56,7 +58,7 @@ export function OtRateSettingsTab() {
       const response = await fetch("/api/settings/ot-rates", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ weekdayMultiplier, holidayMultiplier }),
+        body: JSON.stringify({ weekdayMultiplier, holidayMultiplier, applyToAllEmployees }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || "บันทึกค่าเรท OT ไม่สำเร็จ");
@@ -64,7 +66,12 @@ export function OtRateSettingsTab() {
         weekdayMultiplier: String(payload.item.weekdayMultiplier),
         holidayMultiplier: String(payload.item.holidayMultiplier),
       });
-      setNotice("บันทึกค่าเรท OT แล้ว");
+      setNotice(
+        applyToAllEmployees
+          ? `บันทึกค่าเรท OT และอัปเดตพนักงานที่ปฏิบัติงาน ${payload.updatedEmployeesCount ?? 0} คนแล้ว`
+          : "บันทึกค่าเรท OT แล้ว",
+      );
+      setApplyToAllEmployees(false);
     } catch (saveError) {
       setError(saveError.message || "บันทึกค่าเรท OT ไม่สำเร็จ");
     } finally {
@@ -77,7 +84,7 @@ export function OtRateSettingsTab() {
       <div>
         <h2 id="ot-rate-settings-title" className="text-base font-semibold text-foreground">ค่าเริ่มต้นเรท OT</h2>
         <p className="mt-1 text-sm leading-5 text-muted-foreground">
-          กำหนดตัวคูณสำหรับ OT วันธรรมดาและวันหยุด ระบบใช้ค่านี้กับพนักงานใหม่ โดยยังปรับเรทรายพนักงานได้แยกกัน
+          กำหนดตัวคูณสำหรับ OT วันธรรมดาและวันหยุดประจำสัปดาห์ ระบบใช้ค่านี้กับพนักงานใหม่ และเลือกอัปเดตให้พนักงานที่ปฏิบัติงานอยู่ทุกคนหรือแก้ไขรายคนได้
         </p>
       </div>
 
@@ -96,7 +103,7 @@ export function OtRateSettingsTab() {
               isRequired
             />
             <Input
-              label="เรท OT วันหยุด (เท่า)"
+              label="เรท OT วันหยุดประจำสัปดาห์ (เท่า)"
               type="number"
               min="0.01"
               max="10"
@@ -106,9 +113,21 @@ export function OtRateSettingsTab() {
               onChange={(value) => updateRate("holidayMultiplier", value)}
               isRequired
             />
+            <label htmlFor="ot-rates-apply-all" className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm text-foreground sm:col-span-2">
+              <Checkbox
+                id="ot-rates-apply-all"
+                isSelected={applyToAllEmployees}
+                onChange={(checked) => {
+                  setApplyToAllEmployees(checked);
+                  setError("");
+                  setNotice("");
+                }}
+              />
+              <span>อัปเดตเรท OT นี้ให้พนักงานที่ปฏิบัติงานอยู่ทุกคนด้วย</span>
+            </label>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs leading-5 text-muted-foreground">ค่าเริ่มต้นปัจจุบัน: วันธรรมดา {rates.weekdayMultiplier || "—"}× · วันหยุด {rates.holidayMultiplier || "—"}×</p>
+            <p className="text-xs leading-5 text-muted-foreground">ค่าเริ่มต้นปัจจุบัน: วันธรรมดา {rates.weekdayMultiplier || "—"}× · วันหยุดประจำสัปดาห์ {rates.holidayMultiplier || "—"}×</p>
             <Button type="button" onClick={save} disabled={saving || loading}>
               {saving ? "กำลังบันทึก..." : "บันทึกค่าเรท OT"}
             </Button>

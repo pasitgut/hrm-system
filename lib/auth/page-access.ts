@@ -82,7 +82,7 @@ export const PAGE_ACCESS_ITEMS: readonly PageAccessDefinition[] = [
   {
     key: "ot",
     href: "/ot",
-    label: "เวลาล่วงเวลา (OT)",
+    label: "ทำงานล่วงเวลา (OT)",
     group: "การทำงาน",
     description: "ยื่นคำขอ ปฏิทิน และสรุปชั่วโมง/ค่า OT",
     minimumPermissions: ["ot.view_self"],

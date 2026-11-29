@@ -8,6 +8,21 @@ import { Button } from "@/components/ui/button";
 import { Calendar, CalendarNavigation } from "@/components/ui/calendar";
 import { cx } from "@/utils/cx";
 
+const THAI_MONTHS = [
+  "มกราคม",
+  "กุมภาพันธ์",
+  "มีนาคม",
+  "เมษายน",
+  "พฤษภาคม",
+  "มิถุนายน",
+  "กรกฎาคม",
+  "สิงหาคม",
+  "กันยายน",
+  "ตุลาคม",
+  "พฤศจิกายน",
+  "ธันวาคม",
+];
+
 function toCalendarDate(value) {
   if (value == null || value === "") return null;
   try {
@@ -15,6 +30,50 @@ function toCalendarDate(value) {
   } catch {
     return null;
   }
+}
+
+function parseManualThaiOrIsoDate(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  let year;
+  let month;
+  let day;
+
+  const dmyMatch = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(trimmed);
+  const isoMatch = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(trimmed);
+  if (dmyMatch) {
+    day = Number(dmyMatch[1]);
+    month = Number(dmyMatch[2]);
+    const rawYear = Number(dmyMatch[3]);
+    year = rawYear >= 2400 ? rawYear - 543 : rawYear;
+  } else if (isoMatch) {
+    const rawYear = Number(isoMatch[1]);
+    year = rawYear >= 2400 ? rawYear - 543 : rawYear;
+    month = Number(isoMatch[2]);
+    day = Number(isoMatch[3]);
+  } else {
+    return null;
+  }
+
+  if (!Number.isInteger(year) || year < 1 || year > 9999) return null;
+  if (!Number.isInteger(month) || month < 1 || month > 12) return null;
+  if (!Number.isInteger(day) || day < 1 || day > 31) return null;
+
+  const check = new Date(0);
+  check.setUTCFullYear(year, month - 1, day);
+  check.setUTCHours(0, 0, 0, 0);
+  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
+    return null;
+  }
+
+  return new CalendarDate(year, month, day);
+}
+
+function formatManualThaiDate(date) {
+  if (!date) return "";
+  return `${String(date.day).padStart(2, "0")}/${String(date.month).padStart(2, "0")}/${date.year + 543}`;
 }
 
 function startOfMonth(date) {
@@ -34,21 +93,21 @@ function formatDate(date, options = { day: "numeric", month: "short", year: "num
 }
 
 export function DatePickerField({
-  id: providedId,
-  label,
-  value,
-  defaultValue,
-  onChange,
-  isRequired,
-  isDisabled,
-  disabled,
-  isReadOnly,
-  required,
-  min,
-  max,
-  name,
+  id: providedId = undefined,
+  label = undefined,
+  value = undefined,
+  defaultValue = undefined,
+  onChange = undefined,
+  isRequired = undefined,
+  isDisabled = undefined,
+  disabled = undefined,
+  isReadOnly = undefined,
+  required = undefined,
+  min = undefined,
+  max = undefined,
+  name = undefined,
   placeholder = "เลือกวันที่",
-  className,
+  className = undefined,
   ...props
 }) {
   const generatedId = useId();
@@ -59,6 +118,7 @@ export function DatePickerField({
   const triggerRef = useRef(null);
   const panelRef = useRef(null);
   const gridRef = useRef(null);
+  const shouldFocusGridRef = useRef(false);
   const [open, setOpen] = useState(false);
   const [popoverPosition, setPopoverPosition] = useState(null);
   const [internalValue, setInternalValue] = useState(() => toCalendarDate(value ?? defaultValue));
@@ -66,6 +126,8 @@ export function DatePickerField({
   const initialFocusDate = selectedDate || currentDate();
   const [visibleMonth, setVisibleMonth] = useState(() => startOfMonth(initialFocusDate));
   const [focusedDate, setFocusedDate] = useState(initialFocusDate.toString());
+  const [manualInput, setManualInput] = useState(() => (selectedDate ? formatManualThaiDate(selectedDate) : ""));
+  const [manualError, setManualError] = useState("");
   const isControlDisabled = isDisabled ?? disabled ?? false;
   const isFieldRequired = isRequired ?? required ?? false;
   const minDate = toCalendarDate(min);
@@ -74,6 +136,11 @@ export function DatePickerField({
   const todayDate = currentDate();
   const todayOutsideRange = (minDate && todayDate.toString() < minDate.toString()) || (maxDate && todayDate.toString() > maxDate.toString());
   const monthTitle = formatDate(startOfMonth(visibleMonth), { month: "long", year: "numeric" });
+  const minYear = minDate ? minDate.year : 1900;
+  const maxYear = maxDate ? maxDate.year : todayDate.year + 10;
+  const bottomYear = Math.min(minYear, visibleMonth.year, selectedDate?.year ?? minYear);
+  const topYear = Math.max(maxYear, visibleMonth.year, selectedDate?.year ?? maxYear);
+  const yearOptions = Array.from({ length: topYear - bottomYear + 1 }, (_, index) => topYear - index);
 
   useLayoutEffect(() => {
     if (!open || !portalTarget) {
@@ -87,13 +154,13 @@ export function DatePickerField({
 
       const triggerRect = trigger.getBoundingClientRect();
       const hostRect = portalTarget.getBoundingClientRect();
-      const panelWidth = Math.min(320, window.innerWidth - 32, portalTarget.clientWidth - 16);
+      const panelWidth = Math.min(344, window.innerWidth - 32, portalTarget.clientWidth - 16);
       const leftInViewport = Math.max(16, Math.min(triggerRect.left, window.innerWidth - panelWidth - 16));
       const spaceBelow = window.innerHeight - triggerRect.bottom - 16;
       const spaceAbove = triggerRect.top - 16;
-      const opensBelow = spaceBelow >= 360 || spaceBelow >= spaceAbove;
+      const opensBelow = spaceBelow >= 420 || spaceBelow >= spaceAbove;
       const availableSpace = opensBelow ? spaceBelow : spaceAbove;
-      const maxHeight = Math.max(160, Math.min(400, availableSpace - 6));
+      const maxHeight = Math.max(160, Math.min(460, availableSpace - 6));
       const topInViewport = opensBelow
         ? triggerRect.bottom + 6
         : Math.max(8, triggerRect.top - maxHeight - 6);
@@ -125,7 +192,8 @@ export function DatePickerField({
   }, [open]);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open || !shouldFocusGridRef.current) return undefined;
+    shouldFocusGridRef.current = false;
     const frame = window.requestAnimationFrame(() => {
       gridRef.current?.querySelector(`[data-calendar-date="${focusedDate}"]`)?.focus();
     });
@@ -134,6 +202,8 @@ export function DatePickerField({
 
   function setSelectedDate(nextDate) {
     if (value === undefined) setInternalValue(nextDate);
+    setManualInput(nextDate ? formatManualThaiDate(nextDate) : "");
+    setManualError("");
     onChange?.(nextDate);
     setOpen(false);
     requestAnimationFrame(() => triggerRef.current?.focus());
@@ -142,8 +212,11 @@ export function DatePickerField({
   function openCalendar() {
     if (isControlDisabled || isReadOnly) return;
     const focusDate = selectedDate || currentDate();
+    shouldFocusGridRef.current = true;
     setVisibleMonth(startOfMonth(focusDate));
     setFocusedDate(focusDate.toString());
+    setManualInput(selectedDate ? formatManualThaiDate(selectedDate) : "");
+    setManualError("");
     setOpen(true);
   }
 
@@ -153,8 +226,45 @@ export function DatePickerField({
     setFocusedDate(new CalendarDate(nextMonth.year, nextMonth.month, 1).toString());
   }
 
+  function selectMonth(nextMonthNumber) {
+    const nextMonth = new CalendarDate(visibleMonth.year, nextMonthNumber, 1);
+    setVisibleMonth(nextMonth);
+    setFocusedDate(nextMonth.toString());
+  }
+
+  function selectYear(nextYearNumber) {
+    const nextMonth = new CalendarDate(nextYearNumber, visibleMonth.month, 1);
+    setVisibleMonth(nextMonth);
+    setFocusedDate(nextMonth.toString());
+  }
+
+  function applyManualInput() {
+    const trimmed = manualInput.trim();
+    if (!trimmed) {
+      if (!isFieldRequired) {
+        setSelectedDate(null);
+        return;
+      }
+      setManualError("กรุณาระบุวันที่ เช่น 15/03/2538");
+      return;
+    }
+    const parsed = parseManualThaiOrIsoDate(trimmed);
+    if (!parsed) {
+      setManualError("รูปแบบวันที่ไม่ถูกต้อง เช่น 15/03/2538");
+      return;
+    }
+    const parsedKey = parsed.toString();
+    if ((minDate && parsedKey < minDate.toString()) || (maxDate && parsedKey > maxDate.toString())) {
+      setManualError("วันที่อยู่นอกช่วงที่เลือกได้");
+      return;
+    }
+    setManualError("");
+    setSelectedDate(parsed);
+  }
+
   function moveFocus(date, offset) {
     const nextDate = date.add({ days: offset });
+    shouldFocusGridRef.current = true;
     setVisibleMonth(startOfMonth(nextDate));
     setFocusedDate(nextDate.toString());
   }
@@ -205,20 +315,87 @@ export function DatePickerField({
           id={panelId}
           role="dialog"
           aria-labelledby={headingId}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              setOpen(false);
+              triggerRef.current?.focus();
+            }
+          }}
           style={portalTarget ? popoverPosition || { visibility: "hidden" } : undefined}
           className={cx(
-            "hrm-popover-surface absolute z-50 w-[min(20rem,calc(100vw-2rem))] rounded-md border border-border bg-popover p-3 text-popover-foreground",
+            "hrm-popover-surface absolute z-50 w-[min(21.5rem,calc(100vw-2rem))] rounded-md border border-border bg-popover p-3 text-popover-foreground",
             portalTarget ? "overflow-y-auto overscroll-contain" : "right-0 top-full mt-1.5",
           )}
         >
           <CalendarNavigation
             compact
-            className="mb-2 justify-between"
+            className="mb-2 justify-between gap-1.5"
             monthLabel={monthTitle}
-            monthControl={<h2 id={headingId} className="text-sm font-semibold text-foreground">{monthTitle}</h2>}
+            monthControl={(
+              <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                <h2 id={headingId} className="sr-only">{monthTitle}</h2>
+                <select
+                  aria-label="เลือกเดือน"
+                  value={visibleMonth.month}
+                  onChange={(event) => selectMonth(Number(event.target.value))}
+                  className="h-8 min-w-0 flex-1 rounded-sm border border-input bg-background px-1.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {THAI_MONTHS.map((label, index) => (
+                    <option key={label} value={index + 1}>{label}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="เลือกปี"
+                  value={visibleMonth.year}
+                  onChange={(event) => selectYear(Number(event.target.value))}
+                  className="h-8 min-w-0 rounded-sm border border-input bg-background px-1.5 text-xs font-medium tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {yearOptions.map((yearOption) => (
+                    <option key={yearOption} value={yearOption}>{yearOption + 543} ({yearOption})</option>
+                  ))}
+                </select>
+              </div>
+            )}
             onPreviousMonth={() => changeMonth(-1)}
             onNextMonth={() => changeMonth(1)}
           />
+
+          <div className="mb-2 space-y-1 border-b border-border pb-2">
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                inputMode="numeric"
+                aria-label="กรอกวันที่ (ว/ด/ป)"
+                placeholder="ว/ด/ป เช่น 15/03/2538"
+                value={manualInput}
+                onChange={(event) => {
+                  setManualInput(event.target.value);
+                  if (manualError) setManualError("");
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    applyManualInput();
+                  } else if (event.key === "Escape") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setOpen(false);
+                    triggerRef.current?.focus();
+                  }
+                }}
+                className="h-8 min-w-0 flex-1 rounded-sm border border-input bg-background px-2 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+              <Button type="button" size="xs" variant="outline" onClick={applyManualInput}>
+                ตกลง
+              </Button>
+            </div>
+            {manualError ? (
+              <p role="alert" className="text-[11px] leading-4 text-status-danger">{manualError}</p>
+            ) : null}
+          </div>
 
           <Calendar
             compact

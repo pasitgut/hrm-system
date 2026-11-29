@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import {
+  RiAccountCircleLine,
   RiCalendarTodoLine,
   RiDashboardLine,
   RiDatabase2Line,
@@ -53,14 +54,17 @@ export { useHrmIntegrations };
 const baseGroups = [
   {
     label: "ภาพรวม",
-    items: [{ key: "overview", label: "ภาพรวม", icon: RiDashboardLine, href: "/" }],
+    items: [
+      { key: "overview", label: "ภาพรวม", icon: RiDashboardLine, href: "/" },
+      { key: "profile", label: "โปรไฟล์ของฉัน", icon: RiAccountCircleLine, href: "/profile" },
+    ],
   },
   {
     label: "การทำงาน",
     items: [
       { key: "employees", label: "พนักงาน", icon: RiUserLine, href: "/employees" },
       { key: "work", label: "ติดตามงาน", icon: RiTaskLine, href: "/work-tracking" },
-      { key: "ot", label: "เวลาล่วงเวลา", icon: RiTimerLine, href: "/ot" },
+      { key: "ot", label: "ทำงานล่วงเวลา", icon: RiTimerLine, href: "/ot" },
       { key: "leave", label: "วันลา", icon: RiCalendarTodoLine, href: "/leave" },
       { key: "assets", label: "ทรัพย์สิน", icon: RiArchiveLine, href: "/assets" },
     ],
@@ -164,7 +168,13 @@ function Header({ displayName, darkMode, onToggleTheme, collapsed, onToggleSideb
         <span className="truncate text-sm font-semibold">HRM</span>
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-        <span className="hidden max-w-48 truncate text-xs text-muted-foreground sm:inline" title={displayName}>{displayName}</span>
+        <Link
+          href="/profile"
+          title={displayName ? `${displayName} · โปรไฟล์ของฉัน` : "ดูโปรไฟล์ของฉัน"}
+          className="hidden max-w-48 truncate rounded px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline"
+        >
+          {displayName}
+        </Link>
         <Button
           type="button"
           variant="ghost"
@@ -197,7 +207,8 @@ export default function HrmShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
-  const active = pathname === "/ot" ? "ot"
+  const active = pathname === "/profile" ? "profile"
+    : pathname === "/ot" ? "ot"
     : pathname.startsWith("/work-tracking") ? "work"
     : pathname === "/payroll" ? "payroll"
       : pathname === "/leave" ? "leave"
@@ -319,15 +330,24 @@ export default function HrmShell({
             <div className="min-h-0 flex-1 overflow-y-auto">
               <NavigationGroups groups={groups} active={active} collapsed={collapsed} />
             </div>
-            <div className={cx("mt-4 flex min-w-0 items-center gap-2 border-t border-border px-2 pt-3", collapsed && "justify-center px-0")}>
+            <Link
+              href="/profile"
+              aria-current={active === "profile" ? "page" : undefined}
+              aria-label={collapsed ? `${displayName} · โปรไฟล์ของฉัน` : undefined}
+              title={collapsed ? `${displayName} · โปรไฟล์ของฉัน` : "เปิดโปรไฟล์ของฉัน"}
+              className={cx(
+                "mt-4 flex min-h-10 min-w-0 items-center gap-2 rounded-md border-t border-border px-2 pt-3 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                collapsed && "justify-center px-0",
+              )}
+            >
               <Avatar initials={initials} color="neutral" size="sm" />
               <div className={cx("min-w-0", collapsed && "lg:sr-only")}>
-                <strong className="block truncate text-xs font-medium">{displayName}</strong>
+                <strong className="block truncate text-xs font-medium text-foreground">{displayName}</strong>
                 <span className="block truncate text-[11px] leading-4 text-muted-foreground">
                   {user?.isSystemAdmin ? "ผู้ดูแลระบบ" : getRoleShortLabel(userRole)}{employeeCode ? ` · ${employeeCode}` : ""}
                 </span>
               </div>
-            </div>
+            </Link>
           </aside>
           <div className={cx("min-h-dvh transition-[padding] duration-150", collapsed ? "lg:pl-16" : "lg:pl-60")}>
             <a href="#main-content" className="sr-only z-50 rounded-md bg-background px-4 py-2 text-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-2">

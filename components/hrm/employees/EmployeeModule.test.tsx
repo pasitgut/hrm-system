@@ -42,7 +42,7 @@ function mockResponse(url: string) {
   if (url.startsWith("/api/positions")) return { ok: true, json: async () => ({ items: [{ id: 1, name: "Software Engineer" }] }) };
   if (url.startsWith("/api/employment-statuses")) return { ok: true, json: async () => ({ items: [{ id: 1, name: "ปฏิบัติงาน" }] }) };
   if (url.startsWith("/api/employment-types")) return { ok: true, json: async () => ({ items: [{ id: 1, code: "full_time", name: "พนักงานประจำ" }] }) };
-  if (url.startsWith("/api/settings/ot-rates")) return { ok: true, json: async () => ({ item: { weekdayMultiplier: 1.5, holidayMultiplier: 3 } }) };
+  if (url.startsWith("/api/settings/ot-rates")) return { ok: true, json: async () => ({ item: { weekdayMultiplier: 1.5, holidayMultiplier: 2 } }) };
   if (url.startsWith("/api/employees")) return { ok: true, json: async () => ({ items: [employeeItem] }) };
   throw new Error(`unexpected fetch: ${url}`);
 }
@@ -219,5 +219,91 @@ describe("EmployeeModule", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("พนักงานพ้นสภาพแล้ว จึงทำรายการนี้ซ้ำไม่ได้");
     expect(screen.getByLabelText("วันที่สิ้นสุดการทำงาน")).toBeInTheDocument();
     expect(fetchMock.mock.calls.filter(([url]) => url === "/api/employees?includeDeleted=true")).toHaveLength(1);
+  });
+
+  it("stays on the current pagination page after saving an edited employee", async () => {
+    const manyEmployees = Array.from({ length: 15 }, (_, index) => ({
+      ...employeeItem,
+      id: `emp-${index + 1}`,
+      code: String(1001 + index),
+      firstName: `พนักงาน${index + 1}`,
+      lastName: "ทดสอบ",
+      email: `emp${index + 1}@example.com`,
+    }));
+
+    const fetchMock = vi.fn((url: string, options?: RequestInit) => {
+      if (options?.method === "PATCH") {
+        const body = options.body ? JSON.parse(String(options.body)) : {};
+        return Promise.resolve({ ok: true, json: async () => ({ item: { ...manyEmployees[10], ...body } }) });
+      }
+      if (url.startsWith("/api/employees")) {
+        return Promise.resolve({ ok: true, json: async () => ({ items: manyEmployees }) });
+      }
+      return Promise.resolve(mockResponse(url));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<EmployeeModule />);
+    expect(await screen.findByText("หน้า 1 จาก 2")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "ถัดไป" }));
+    expect(screen.getByText("หน้า 2 จาก 2")).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "แก้ไข พนักงาน11 ทดสอบ" })[0]);
+    fireEvent.change(screen.getByLabelText("ชื่อเล่น"), { target: { value: "ชื่อเล่นใหม่" } });
+    fireEvent.click(screen.getByRole("button", { name: "บันทึกข้อมูล" }));
+
+    expect(await screen.findByText(/บันทึกข้อมูล พนักงาน11 ทดสอบ สำเร็จ/)).toBeInTheDocument();
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url === "/api/employees?includeDeleted=true")).toHaveLength(2));
+    expect(screen.getByText("หน้า 2 จาก 2")).toBeInTheDocument();
+  });
+
+  it("backfills SYS001 กองทุนประกันสังคม in the deductions tab for employees with legacy 7-item payrollData", async () => {
+    const legacyEmployee = {
+      ...employeeItem,
+      payrollData: {
+        bankName: "KBANK",
+        bankBranch: "",
+        accountName: "",
+        accountNumber: "",
+        taxCondition: "withhold",
+        payslipLanguage: "th",
+        doNotPrintPayslip: false,
+        incomeItems: [],
+        deductionItems: [
+          { code: "DDT003", label: "ลางาน", amount: 0, unit: "period", enabled: true },
+          { code: "DDT004", label: "มาสาย", amount: 0, unit: "period", enabled: true },
+          { code: "DDT005", label: "ขาดงาน", amount: 0, unit: "period", enabled: true },
+          { code: "SYSWELFARE", label: "กองทุนสงเคราะห์ลูกจ้าง", amount: 0, unit: "period", enabled: false },
+          { code: "SYS002", label: "ภาษี", amount: 0, unit: "period", enabled: false },
+          { code: "DDT006", label: "กองทุนสำรองเลี้ยงชีพ", amount: 0, unit: "period", enabled: false },
+          { code: "DDT009", label: "กองทุนกู้ยืม", amount: 0, unit: "period", enabled: false },
+        ],
+      },
+    };
+
+    const fetchMock = vi.fn((url: string) => {
+      if (url.startsWith("/api/employees")) {
+        return Promise.resolve({ ok: true, json: async () => ({ items: [legacyEmployee] }) });
+      }
+      return Promise.resolve(mockResponse(url));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<EmployeeModule />);
+    await screen.findAllByRole("button", { name: "แก้ไข ทดสอบ ใจดี" });
+
+    fireEvent.click(screen.getAllByRole("button", { name: "แก้ไข ทดสอบ ใจดี" })[0]);
+
+    const payrollTab = screen.getByRole("tab", { name: "รายได้/หัก" });
+    fireEvent.mouseDown(payrollTab, { button: 0 });
+    fireEvent.click(payrollTab);
+
+    const deductionTab = await screen.findByRole("tab", { name: "รายหัก" });
+    fireEvent.mouseDown(deductionTab, { button: 0 });
+    fireEvent.click(deductionTab);
+
+    expect(await screen.findByText("SYS001")).toBeInTheDocument();
+    expect(screen.getByText("กองทุนประกันสังคม")).toBeInTheDocument();
   });
 });

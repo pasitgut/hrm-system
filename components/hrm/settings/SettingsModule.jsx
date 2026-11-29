@@ -59,7 +59,7 @@ const leaveTypeDetailFields = [
   },
 ];
 
-export default function SettingsModule() {
+export default function SettingsModule({ initialTab } = {}) {
   const user = useHrmRole() ?? {};
   const permissions = user.permissions ?? [];
   const showOtRates = canManageOtRates(user);
@@ -69,13 +69,18 @@ export default function SettingsModule() {
   const showEmploymentSettings = canManageEmploymentSettings(permissions);
   const showLeaveTypes = canManageLeaveTypes(permissions);
   const showUserPermissions = canManageUserPermissions(permissions);
-  const defaultTab = showDepartments ? "departments"
-    : showPositions ? "positions"
-      : showEmploymentSettings ? "employment-statuses"
-        : showOtRates ? "ot-rates"
-          : showSocialSecurity ? "social-security"
-            : showLeaveTypes ? "leave-types"
-              : "user-permissions";
+  const availableTabs = [
+    ...(showDepartments ? ["departments"] : []),
+    ...(showPositions ? ["positions"] : []),
+    ...(showEmploymentSettings ? ["employment-statuses", "employment-types"] : []),
+    ...(showOtRates ? ["ot-rates"] : []),
+    ...(showSocialSecurity ? ["social-security"] : []),
+    ...(showLeaveTypes ? ["leave-types"] : []),
+    ...(showUserPermissions ? ["user-permissions"] : []),
+  ];
+  const defaultTab = initialTab && availableTabs.includes(initialTab)
+    ? initialTab
+    : (availableTabs[0] || "user-permissions");
 
   return (
     <div className="hrm-page">

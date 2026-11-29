@@ -1,7 +1,7 @@
-import { and, eq, gte, isNull, lt, or } from "drizzle-orm";
+import { and, eq, gte, isNull, lt, ne, or } from "drizzle-orm";
 import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db/client";
-import { employees, overtimeRequests } from "@/lib/db/schema";
+import { employees, employmentStatuses, overtimeRequests } from "@/lib/db/schema";
 import { requireApiUser, withApiAuth } from "@/lib/auth/dal";
 import { canViewEmployeeCompensation, canViewCompanyOtData } from "@/lib/auth/rolePermissionAccess";
 import { canViewOwnOtRequests } from "@/lib/auth/permissions";
@@ -81,6 +81,7 @@ async function companySummary(month: string, start: Date, end: Date, includeComp
       endAt: overtimeRequests.endAt,
     })
     .from(employees)
+    .leftJoin(employmentStatuses, eq(employees.employmentStatusId, employmentStatuses.id))
     .leftJoin(
       overtimeRequests,
       and(
@@ -90,6 +91,8 @@ async function companySummary(month: string, start: Date, end: Date, includeComp
       ),
     )
     .where(and(
+      isNull(employees.deletedAt),
+      or(isNull(employmentStatuses.name), ne(employmentStatuses.name, "พ้นสภาพ")),
       lt(employees.startDate, periodEndDate),
       or(isNull(employees.endDate), gte(employees.endDate, periodStartDate)),
     ));

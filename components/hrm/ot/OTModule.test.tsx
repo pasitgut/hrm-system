@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { ROLE_DEFAULT_PERMISSIONS, type Role } from "@/lib/auth/roles";
 import { encodePermissionsForStorage } from "@/lib/auth/permissions";
@@ -78,10 +78,10 @@ function stubOtFetch() {
                   ? {
                       baseSalary: 30000,
                       otWeekdayMultiplier: 1.5,
-                      otHolidayMultiplier: 3,
+                      otHolidayMultiplier: 2,
                       workHoursPerDay: 8,
                       weekdayRatePerHour: 187.5,
-                      holidayRatePerHour: 375,
+                      holidayRatePerHour: 250,
                       approvedPay: 3000,
                     }
                   : {}),
@@ -179,7 +179,7 @@ describe("OTModule role-differentiated views", () => {
 
     expect(screen.getByText("HR Portal · OT")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "จัดการการทำงานล่วงเวลา" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "ตั้งค่าเรท OT" })).toHaveAttribute("href", "/settings");
+    expect(screen.getByRole("link", { name: "ตั้งค่าเรท OT" })).toHaveAttribute("href", "/settings?tab=ot-rates");
 
     const queueHeading = await screen.findByRole("heading", { name: "คิวตรวจสอบและอนุมัติ OT" });
     const summaryHeading = screen.getByRole("heading", { name: "สรุปชั่วโมงและคำนวณค่า OT ทั้งบริษัท" });
@@ -237,5 +237,85 @@ describe("OTModule role-differentiated views", () => {
     expect(await screen.findAllByText("งานเร่งด่วน")).not.toHaveLength(0);
     expect(screen.queryByRole("button", { name: "ยื่นคำขอ OT" })).not.toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "การดำเนินการ" })).not.toBeInTheDocument();
+  });
+
+  it("allows HR to edit an employee's OT rates inline from the OT summary table", async () => {
+    mockContext = {
+      role: "hr",
+      permissions: ROLE_DEFAULT_PERMISSIONS.hr,
+      employeeId: "emp-hr",
+      email: "hr@example.com",
+      isSystemAdmin: false,
+    };
+
+    const fetchMock = vi.fn((url: string, options?: RequestInit) => {
+      if (url.startsWith("/api/employees/emp-1") && options?.method === "PATCH") {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ item: { id: "emp-1" } }),
+        });
+      }
+      if (url.startsWith("/api/ot/summary")) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            scope: "company",
+            month: "2026-09",
+            totalApprovedHours: 10,
+            totalPendingHours: 2,
+            requestCount: 3,
+            totalApprovedPay: 4500,
+            missingPayInfoCount: 0,
+            byEmployee: [
+              {
+                employeeId: "emp-1",
+                employeeName: "สมชาย ใจดี",
+                employeeCode: "1001",
+                approvedHours: 8,
+                weekdayApprovedHours: 5,
+                holidayApprovedHours: 3,
+                pendingHours: 2,
+                rejectedHours: 0,
+                requestCount: 2,
+                baseSalary: 30000,
+                otWeekdayMultiplier: 1.5,
+                otHolidayMultiplier: 2,
+                workHoursPerDay: 8,
+                weekdayRatePerHour: 187.5,
+                holidayRatePerHour: 250,
+                approvedPay: 3000,
+              },
+            ],
+          }),
+        });
+      }
+      if (url.startsWith("/api/approvals")) {
+        return Promise.resolve({ ok: true, json: async () => ({ items: [] }) });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ items: [] }) });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<OTModule />);
+
+    const editButtons = await screen.findAllByRole("button", { name: "แก้ไขเรท OT ของ สมชาย ใจดี" });
+    fireEvent.click(editButtons[0]);
+
+    expect(await screen.findByRole("heading", { name: "แก้ไขเรท OT พนักงาน" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("เรท OT วันธรรมดา (เท่า)"), { target: { value: "1.75" } });
+    fireEvent.change(screen.getByLabelText("เรท OT วันหยุดประจำสัปดาห์ (เท่า)"), { target: { value: "2.5" } });
+    fireEvent.click(screen.getByRole("button", { name: "บันทึกเรท OT" }));
+
+    await waitFor(() => {
+      const patchCall = fetchMock.mock.calls.find(([url, options]) => url === "/api/employees/emp-1" && options?.method === "PATCH");
+      expect(patchCall).toBeDefined();
+      expect(JSON.parse(String(patchCall?.[1]?.body))).toEqual({
+        otWeekdayMultiplier: 1.75,
+        otHolidayMultiplier: 2.5,
+      });
+    });
+
+    expect(await screen.findByText("อัปเดตเรท OT ของ สมชาย ใจดี แล้ว")).toBeInTheDocument();
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url.startsWith("/api/ot/summary")).length).toBeGreaterThanOrEqual(2));
   });
 });

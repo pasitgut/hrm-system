@@ -119,7 +119,7 @@ export const requestStatuses = pgTable("request_statuses", {
 export const otRateSettings = pgTable("ot_rate_settings", {
   id: integer("id").primaryKey().default(1),
   weekdayMultiplier: numeric("weekday_multiplier", { precision: 5, scale: 2, mode: "number" }).notNull().default(1.5),
-  holidayMultiplier: numeric("holiday_multiplier", { precision: 5, scale: 2, mode: "number" }).notNull().default(3),
+  holidayMultiplier: numeric("holiday_multiplier", { precision: 5, scale: 2, mode: "number" }).notNull().default(2),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   check("ot_rate_settings_single_row", sql`${t.id} = 1`),
@@ -169,7 +169,7 @@ export const employees = pgTable(
     baseSalary: numeric("base_salary", { precision: 12, scale: 2, mode: "number" }),
     payrollData: jsonb("payroll_data").$type<EmployeePayrollData>().notNull().default(sql`'{}'::jsonb`),
     otWeekdayMultiplier: numeric("ot_weekday_multiplier", { precision: 5, scale: 2, mode: "number" }).notNull().default(1.5),
-    otHolidayMultiplier: numeric("ot_holiday_multiplier", { precision: 5, scale: 2, mode: "number" }).notNull().default(3),
+    otHolidayMultiplier: numeric("ot_holiday_multiplier", { precision: 5, scale: 2, mode: "number" }).notNull().default(2),
     workHoursPerDay: numeric("work_hours_per_day", { precision: 5, scale: 2, mode: "number" }).notNull().default(8),
     weeklyHolidays: integer("weekly_holidays").array().notNull().default(sql`'{}'::integer[]`),
     nickname: varchar("nickname", { length: 100 }),

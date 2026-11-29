@@ -495,7 +495,7 @@ export async function updateEmployee(id: string, input: unknown): Promise<Employ
     values.otWeekdayMultiplier = value;
   }
   if ("otHolidayMultiplier" in body) {
-    const value = parseMultiplier(body.otHolidayMultiplier, 3);
+    const value = parseMultiplier(body.otHolidayMultiplier, 2);
     if (value === undefined) return lifecycleFailure("invalid", "Invalid holiday OT multiplier");
     values.otHolidayMultiplier = value;
   }

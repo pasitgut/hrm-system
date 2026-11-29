@@ -79,7 +79,7 @@ const blankForm = {
   baseSalary: "",
   payrollData: createDefaultEmployeePayrollData(),
   otWeekdayMultiplier: "1.5",
-  otHolidayMultiplier: "3",
+  otHolidayMultiplier: "2",
   workHoursPerDay: "8",
   weeklyHolidays: [],
 };
@@ -397,7 +397,7 @@ export default function EmployeeModule() {
   const [employeeFormTab, setEmployeeFormTab] = useState("profile");
   const canEditProfileForm = editing ? canUpdateProfile : canCreate;
   const [form, setForm] = useState(blankForm);
-  const [otRateDefaults, setOtRateDefaults] = useState({ weekdayMultiplier: "1.5", holidayMultiplier: "3" });
+  const [otRateDefaults, setOtRateDefaults] = useState({ weekdayMultiplier: "1.5", holidayMultiplier: "2" });
   const [otRateSettingsLoaded, setOtRateSettingsLoaded] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -414,7 +414,6 @@ export default function EmployeeModule() {
 
   const employeeWorkflow = useEmployeeWorkflow({
     onEmployeesChanged: () => {
-      setPage(1);
       setRefreshKey((current) => current + 1);
     },
     onEmployeeChanged: (employeeId, item) => {
@@ -444,7 +443,7 @@ export default function EmployeeModule() {
         if (cancelled || !payload?.item) return;
         setOtRateDefaults({
           weekdayMultiplier: String(payload.item.weekdayMultiplier ?? 1.5),
-          holidayMultiplier: String(payload.item.holidayMultiplier ?? 3),
+          holidayMultiplier: String(payload.item.holidayMultiplier ?? 2),
         });
       })
       .catch(() => null)
@@ -508,9 +507,13 @@ export default function EmployeeModule() {
   const formerCount = employeeList.length - activeCount;
   const pageSize = 10;
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const pageItems = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const currentPage = Math.min(page, pageCount);
+  const pageItems = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   useEffect(() => { setPage(1); }, [query, statusFilter, departmentFilter, employmentTypeFilter]);
+  useEffect(() => {
+    setPage((current) => (current > pageCount ? pageCount : current));
+  }, [pageCount]);
 
   function updateForm(key, value) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -535,7 +538,7 @@ export default function EmployeeModule() {
       if (payload?.item) {
         defaults = {
           weekdayMultiplier: String(payload.item.weekdayMultiplier ?? 1.5),
-          holidayMultiplier: String(payload.item.holidayMultiplier ?? 3),
+          holidayMultiplier: String(payload.item.holidayMultiplier ?? 2),
         };
         setOtRateDefaults(defaults);
       }
@@ -572,7 +575,7 @@ export default function EmployeeModule() {
       baseSalary: employee.baseSalary == null ? "" : String(employee.baseSalary),
       payrollData: normalizeEmployeePayrollData(employee.payrollData),
       otWeekdayMultiplier: String(employee.otWeekdayMultiplier ?? 1.5),
-      otHolidayMultiplier: String(employee.otHolidayMultiplier ?? 3),
+      otHolidayMultiplier: String(employee.otHolidayMultiplier ?? 2),
       workHoursPerDay: String(employee.workHoursPerDay ?? 8),
       weeklyHolidays: Array.isArray(employee.weeklyHolidays) ? [...employee.weeklyHolidays] : [],
       departmentId: employee.department ? String(employee.department.id) : "",
@@ -654,7 +657,6 @@ export default function EmployeeModule() {
         setMasterEditorOpen(false);
         setEditingMaster(null);
         setMasterDraft({ name: "", code: "" });
-        setPage(1);
         setRefreshKey((current) => current + 1);
       },
     });
@@ -818,11 +820,11 @@ export default function EmployeeModule() {
         ) : null}
         {!listLoading && !listError && filtered.length > 0 ? (
           <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-xs text-muted-foreground">
-            <span>แสดง {(page - 1) * pageSize + 1}-{Math.min(page * pageSize, filtered.length)} จาก {filtered.length} รายการ</span>
+            <span>แสดง {(currentPage - 1) * pageSize + 1}-{Math.min(currentPage * pageSize, filtered.length)} จาก {filtered.length} รายการ</span>
             <div className="flex items-center gap-2">
-              <Button type="button" size="small" variant="outline" disabled={page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))}>ก่อนหน้า</Button>
-              <span aria-live="polite">หน้า {page} จาก {pageCount}</span>
-              <Button type="button" size="small" variant="outline" disabled={page >= pageCount} onClick={() => setPage((current) => Math.min(pageCount, current + 1))}>ถัดไป</Button>
+              <Button type="button" size="small" variant="outline" disabled={currentPage <= 1} onClick={() => setPage((current) => Math.max(1, Math.min(current, pageCount) - 1))}>ก่อนหน้า</Button>
+              <span aria-live="polite">หน้า {currentPage} จาก {pageCount}</span>
+              <Button type="button" size="small" variant="outline" disabled={currentPage >= pageCount} onClick={() => setPage((current) => Math.min(pageCount, Math.min(current, pageCount) + 1))}>ถัดไป</Button>
             </div>
           </footer>
         ) : null}
@@ -861,7 +863,7 @@ export default function EmployeeModule() {
                 <Input label="ชื่อ (อังกฤษ)" value={form.firstNameEn} onChange={(value) => updateForm("firstNameEn", value)} />
                 <Input label="นามสกุล (อังกฤษ)" value={form.lastNameEn} onChange={(value) => updateForm("lastNameEn", value)} />
                 <Input label="เลขบัตรประชาชน" value={form.citizenId} onChange={(value) => updateForm("citizenId", value)} />
-                <DatePickerField label="วันเกิด" value={form.birthDate} onChange={(value) => updateForm("birthDate", value?.toString() || "")} />
+                <DatePickerField label="วันเกิด" value={form.birthDate} onChange={(value) => updateForm("birthDate", value?.toString() || "")} max={todayStr()} />
                 <div className="min-w-0 space-y-2">
                   <Input label={editing ? "อีเมล" : "อีเมล *"} type="email" value={form.email} onChange={(value) => updateForm("email", value)} isRequired={!editing || Boolean(form.email)} />
                   {!editing ? <p className="text-xs leading-5 text-muted-foreground">ใช้เข้าสู่ระบบได้ด้วยอีเมลหรือรหัสพนักงาน โดยรหัสผ่านเริ่มต้นคือรหัสพนักงานและต้องเปลี่ยนเมื่อเข้าสู่ระบบครั้งแรก</p> : null}
@@ -913,7 +915,7 @@ export default function EmployeeModule() {
                     </div>
                     <Input label="ชั่วโมงทำงานปกติต่อวัน" type="number" min="0.01" max="24" step="0.25" inputMode="decimal" value={form.workHoursPerDay} onChange={(value) => updateForm("workHoursPerDay", value)} isRequired />
                     <Input label="เรท OT วันธรรมดา (เท่า)" type="number" min="0.01" max="10" step="0.01" inputMode="decimal" value={form.otWeekdayMultiplier} onChange={(value) => updateForm("otWeekdayMultiplier", value)} isRequired />
-                    <Input label="เรท OT วันหยุด (เท่า)" type="number" min="0.01" max="10" step="0.01" inputMode="decimal" value={form.otHolidayMultiplier} onChange={(value) => updateForm("otHolidayMultiplier", value)} isRequired />
+                    <Input label="เรท OT วันหยุดประจำสัปดาห์ (เท่า)" type="number" min="0.01" max="10" step="0.01" inputMode="decimal" value={form.otHolidayMultiplier} onChange={(value) => updateForm("otHolidayMultiplier", value)} isRequired />
                   </section>
                 ) : null}
 
@@ -1005,7 +1007,7 @@ export default function EmployeeModule() {
               <div><dt className="text-xs text-muted-foreground">วันที่สิ้นสุดงาน</dt><dd className="mt-1 text-sm text-foreground">{formatThaiDate(selected.endDate)}</dd></div>
               <div><dt className="text-xs text-muted-foreground">วันเกิด</dt><dd className="mt-1 text-sm text-foreground">{formatThaiDate(selected.birthDate)}</dd></div>
               {canViewCompensation ? <div><dt className="text-xs text-muted-foreground">ฐานเงินเดือน</dt><dd className="mt-1 text-sm tabular-nums text-foreground">{selected.baseSalary == null ? "ยังไม่ระบุ" : Number(selected.baseSalary).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " บาท"}</dd></div> : null}
-              {canViewCompensation ? <div><dt className="text-xs text-muted-foreground">เรท OT วันธรรมดา / วันหยุด</dt><dd className="mt-1 text-sm tabular-nums text-foreground">{selected.otWeekdayMultiplier}× / {selected.otHolidayMultiplier}×</dd></div> : null}
+              {canViewCompensation ? <div><dt className="text-xs text-muted-foreground">เรท OT วันธรรมดา / วันหยุดประจำสัปดาห์</dt><dd className="mt-1 text-sm tabular-nums text-foreground">{selected.otWeekdayMultiplier}× / {selected.otHolidayMultiplier}×</dd></div> : null}
               {canViewCompensation ? <div><dt className="text-xs text-muted-foreground">ชั่วโมงทำงานปกติต่อวัน</dt><dd className="mt-1 text-sm tabular-nums text-foreground">{selected.workHoursPerDay} ชม.</dd></div> : null}
             </dl>
             {canViewDocuments ? <EmployeeDocumentsPanel employeeId={selected.id} canUpload={canUploadDocuments} canShare={canShareDocuments} canDelete={canDeleteDocuments} /> : null}

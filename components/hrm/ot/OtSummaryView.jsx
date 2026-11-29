@@ -7,11 +7,14 @@ import {
   RiCheckboxCircleLine,
   RiClockwise2Line,
   RiCloseCircleLine,
+  RiEditLine,
   RiFileList3Line,
   RiMoneyDollarCircleLine,
 } from "@remixicon/react";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { Input } from "@/components/ui/input";
+import { HrmDialog } from "@/components/hrm/HrmDialog";
 import { useHrmRole } from "@/components/hrm/HrmShell";
 import {
   canManageEmployeeCompensation,
@@ -95,6 +98,12 @@ export function OtSummaryView({ refreshKey = 0, mode = undefined }) {
   const [companySummary, setCompanySummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [localRefreshKey, setLocalRefreshKey] = useState(0);
+  const [rateEditTarget, setRateEditTarget] = useState(null);
+  const [rateForm, setRateForm] = useState({ otWeekdayMultiplier: "1.5", otHolidayMultiplier: "2" });
+  const [rateSaving, setRateSaving] = useState(false);
+  const [rateError, setRateError] = useState("");
+  const [rateNotice, setRateNotice] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -124,7 +133,54 @@ export function OtSummaryView({ refreshKey = 0, mode = undefined }) {
     return () => {
       cancelled = true;
     };
-  }, [month, drillEmployeeId, isCompanyCapable, refreshKey]);
+  }, [month, drillEmployeeId, isCompanyCapable, refreshKey, localRefreshKey]);
+
+  function openRateEditor(row) {
+    setRateEditTarget(row);
+    setRateForm({
+      otWeekdayMultiplier: String(row.otWeekdayMultiplier ?? 1.5),
+      otHolidayMultiplier: String(row.otHolidayMultiplier ?? 2),
+    });
+    setRateError("");
+  }
+
+  function closeRateEditor() {
+    if (rateSaving) return;
+    setRateEditTarget(null);
+    setRateError("");
+  }
+
+  async function saveEmployeeRates(event) {
+    event.preventDefault();
+    if (!rateEditTarget || rateSaving) return;
+
+    const otWeekdayMultiplier = Number(rateForm.otWeekdayMultiplier);
+    const otHolidayMultiplier = Number(rateForm.otHolidayMultiplier);
+    if (![otWeekdayMultiplier, otHolidayMultiplier].every((value) => Number.isFinite(value) && value > 0 && value <= 10)) {
+      setRateError("เรท OT ต้องมากกว่า 0 และไม่เกิน 10 เท่า");
+      return;
+    }
+
+    setRateSaving(true);
+    setRateError("");
+    setRateNotice("");
+    try {
+      const response = await fetch(`/api/employees/${rateEditTarget.employeeId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ otWeekdayMultiplier, otHolidayMultiplier }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "บันทึกเรท OT พนักงานไม่สำเร็จ");
+      setRateNotice(`อัปเดตเรท OT ของ ${rateEditTarget.employeeName} แล้ว`);
+      setRateEditTarget(null);
+      setLocalRefreshKey((current) => current + 1);
+    } catch (saveError) {
+      setRateError(saveError.message || "บันทึกเรท OT พนักงานไม่สำเร็จ");
+    } finally {
+      setRateSaving(false);
+    }
+  }
 
   if (!isCompanyCapable) {
     return <IndividualSummary month={month} onMonthChange={setMonth} summary={individualSummary} loading={loading} error={error} />;
@@ -149,6 +205,12 @@ export function OtSummaryView({ refreshKey = 0, mode = undefined }) {
     <div className="space-y-4">
       <MonthNav month={month} onChange={setMonth} />
       {error ? <p className="text-xs leading-5 text-status-danger">{error}</p> : null}
+      {rateNotice ? (
+        <div role="status" className="flex items-center justify-between gap-3 rounded-md border border-status-success/30 bg-status-success/5 px-3 py-2 text-xs font-medium text-foreground">
+          <span>{rateNotice}</span>
+          <Button type="button" size="xs" variant="ghost" onClick={() => setRateNotice("")}>ปิด</Button>
+        </div>
+      ) : null}
       {companySummary ? (
         <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-y border-border py-3 sm:grid-cols-4">
           <SummaryCard icon={RiCheckboxCircleLine} label="ชั่วโมง OT ที่อนุมัติ" value={String(companySummary.totalApprovedHours) + " ชม."} />
@@ -192,8 +254,17 @@ export function OtSummaryView({ refreshKey = 0, mode = undefined }) {
                   {canViewPayrollFormula ? <td className="whitespace-nowrap px-3 py-3 text-right text-xs tabular-nums text-foreground">{formatMoney(row.baseSalary)}</td> : null}
                   {canViewPayrollFormula ? (
                     <td className="px-3 py-3 text-xs leading-5 text-muted-foreground">
-                      <span className="block">ธรรมดา {formatMultiplier(row.otWeekdayMultiplier)} · {formatHourlyMoney(row.weekdayRatePerHour)}</span>
-                      <span className="block">วันหยุด {formatMultiplier(row.otHolidayMultiplier)} · {formatHourlyMoney(row.holidayRatePerHour)}</span>
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="block">ธรรมดา {formatMultiplier(row.otWeekdayMultiplier)} · {formatHourlyMoney(row.weekdayRatePerHour)}</span>
+                          <span className="block">วันหยุดประจำสัปดาห์ {formatMultiplier(row.otHolidayMultiplier)} · {formatHourlyMoney(row.holidayRatePerHour)}</span>
+                        </div>
+                        <IconButton
+                          icon={RiEditLine}
+                          aria-label={`แก้ไขเรท OT ของ ${row.employeeName}`}
+                          onClick={() => openRateEditor(row)}
+                        />
+                      </div>
                     </td>
                   ) : null}
                   <td className="whitespace-nowrap px-3 py-3 text-xs leading-5 text-foreground">
@@ -217,19 +288,32 @@ export function OtSummaryView({ refreshKey = 0, mode = undefined }) {
         </div>
         <div className="grid gap-3 p-3 md:hidden">
           {byEmployee.map((row) => (
-            <button
-              type="button"
+            <article
               key={row.employeeId}
-              onClick={() => setDrillEmployeeId(row.employeeId)}
-              className="rounded-md border border-border bg-card p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded-md border border-border bg-card p-3 text-left"
             >
-              <strong className="block text-sm font-medium leading-5 text-foreground">{row.employeeName}</strong>
-              <span className="text-xs leading-4 text-muted-foreground">{row.employeeCode}</span>
+              <div className="flex items-start justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDrillEmployeeId(row.employeeId)}
+                  className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <strong className="block text-sm font-medium leading-5 text-foreground">{row.employeeName}</strong>
+                  <span className="text-xs leading-4 text-muted-foreground">{row.employeeCode}</span>
+                </button>
+                {canViewPayrollFormula ? (
+                  <IconButton
+                    icon={RiEditLine}
+                    aria-label={`แก้ไขเรท OT ของ ${row.employeeName}`}
+                    onClick={() => openRateEditor(row)}
+                  />
+                ) : null}
+              </div>
               {canViewPayrollFormula ? (
                 <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-border pt-3 text-xs leading-4">
                   <span className="text-muted-foreground">ฐานเงินเดือน</span>
                   <span className="text-right tabular-nums text-foreground">{formatMoney(row.baseSalary)}</span>
-                  <span className="text-muted-foreground">เรท OT ธรรมดา / วันหยุด</span>
+                  <span className="text-muted-foreground">เรท OT ธรรมดา / วันหยุดประจำสัปดาห์</span>
                   <span className="text-right tabular-nums text-foreground">{formatMultiplier(row.otWeekdayMultiplier)} / {formatMultiplier(row.otHolidayMultiplier)}</span>
                   <span className="text-muted-foreground">OT ที่อนุมัติ</span>
                   <span className="text-right tabular-nums text-foreground">{row.approvedHours} ชม.</span>
@@ -256,7 +340,7 @@ export function OtSummaryView({ refreshKey = 0, mode = undefined }) {
                   <span>ไม่อนุมัติ {row.rejectedHours} ชม.</span>
                 </div>
               )}
-            </button>
+            </article>
           ))}
         </div>
         {!loading && byEmployee.length === 0 ? <p className="p-10 text-center text-xs leading-5 text-muted-foreground">ไม่มีข้อมูล OT ในงวดนี้</p> : null}
@@ -269,6 +353,54 @@ export function OtSummaryView({ refreshKey = 0, mode = undefined }) {
             ? "สรุปจากรายการ OT ที่อนุมัติแล้วรายงวด · คลิกชื่อพนักงานเพื่อดูสรุป OT รายบุคคล"
             : "คลิกชื่อพนักงานเพื่อดูสรุป OT รายบุคคล"}
       </p>
+
+      <HrmDialog
+        open={Boolean(rateEditTarget)}
+        onClose={closeRateEditor}
+        title="แก้ไขเรท OT พนักงาน"
+        description={rateEditTarget ? `${rateEditTarget.employeeCode} · ${rateEditTarget.employeeName}` : ""}
+        size="sm"
+        footer={(
+          <>
+            <Button type="button" variant="secondary" onClick={closeRateEditor} disabled={rateSaving}>ยกเลิก</Button>
+            <Button type="submit" form="ot-summary-rate-form" disabled={rateSaving}>
+              {rateSaving ? "กำลังบันทึก..." : "บันทึกเรท OT"}
+            </Button>
+          </>
+        )}
+      >
+        <form id="ot-summary-rate-form" className="grid gap-4" onSubmit={saveEmployeeRates} noValidate>
+          <Input
+            label="เรท OT วันธรรมดา (เท่า)"
+            type="number"
+            min="0.01"
+            max="10"
+            step="0.01"
+            inputMode="decimal"
+            value={rateForm.otWeekdayMultiplier}
+            onChange={(value) => {
+              setRateForm((current) => ({ ...current, otWeekdayMultiplier: value }));
+              if (rateError) setRateError("");
+            }}
+            isRequired
+          />
+          <Input
+            label="เรท OT วันหยุดประจำสัปดาห์ (เท่า)"
+            type="number"
+            min="0.01"
+            max="10"
+            step="0.01"
+            inputMode="decimal"
+            value={rateForm.otHolidayMultiplier}
+            onChange={(value) => {
+              setRateForm((current) => ({ ...current, otHolidayMultiplier: value }));
+              if (rateError) setRateError("");
+            }}
+            isRequired
+          />
+          {rateError ? <p role="alert" className="text-xs text-status-danger">{rateError}</p> : null}
+        </form>
+      </HrmDialog>
     </div>
   );
 }

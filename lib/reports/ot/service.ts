@@ -116,6 +116,7 @@ export async function createOtReportModel(input: OtReportExportInput, scope: "co
   } else {
     const requestEmployeeIds = [...new Set(requestRows.map((row) => row.employeeId))];
     const employedDuringPeriod = and(
+      isNull(employees.deletedAt),
       lte(employees.startDate, period.endLocalDate),
       or(isNull(employees.endDate), gte(employees.endDate, period.startLocalDate)),
     );

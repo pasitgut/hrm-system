@@ -239,6 +239,13 @@
       "when": 1795440600000,
       "tag": "0033_social_security_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795868500000,
+      "tag": "0034_ot_holiday_rate_default_2",
+      "breakpoints": true
     }
   ]
 }

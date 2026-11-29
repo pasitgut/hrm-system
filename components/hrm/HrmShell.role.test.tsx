@@ -52,6 +52,7 @@ describe("HrmShell", () => {
     );
 
     expect(screen.queryByText("รออนุมัติ")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "โปรไฟล์ของฉัน" })).toHaveAttribute("href", "/profile");
   });
 
   it("shows the approvals nav item for an account with approval permissions", () => {
@@ -62,6 +63,8 @@ describe("HrmShell", () => {
     );
 
     expect(screen.getAllByText("รออนุมัติ").length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: "โปรไฟล์ของฉัน" })).toHaveAttribute("href", "/profile");
+    expect(screen.getByRole("link", { name: "ทำงานล่วงเวลา" })).toHaveAttribute("href", "/ot");
   });
 
   it("no longer renders the fake role-toggle button", () => {
@@ -169,7 +172,7 @@ describe("HrmShell", () => {
       </HrmShell>,
     );
 
-    expect(screen.queryByRole("link", { name: "เวลาล่วงเวลา" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "ทำงานล่วงเวลา" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "เงินเดือน" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "นำเข้าข้อมูล" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "จัดการฐานข้อมูล" })).not.toBeInTheDocument();

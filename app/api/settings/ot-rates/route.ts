@@ -1,7 +1,8 @@
+import { isNull } from "drizzle-orm";
 import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db/client";
 import { requireApiUser, withApiAuth } from "@/lib/auth/dal";
-import { otRateSettings } from "@/lib/db/schema";
+import { employees, otRateSettings } from "@/lib/db/schema";
 import { canManageOtRates } from "@/lib/auth/rolePermissionAccess";
 import { DEFAULT_OT_RATE_SETTINGS, getOtRateSettings } from "@/lib/settings/otRateSettings";
 
@@ -38,19 +39,41 @@ export const PATCH = withApiAuth(async (request: NextRequest) => {
   if (weekdayMultiplier === null || holidayMultiplier === null) {
     return NextResponse.json({ error: "OT multipliers must be greater than 0 and no more than 10" }, { status: 400 });
   }
+  const applyToAllEmployees = values.applyToAllEmployees === true;
 
   const now = new Date();
-  const [item] = await db
-    .insert(otRateSettings)
-    .values({ id: 1, weekdayMultiplier, holidayMultiplier, updatedAt: now })
-    .onConflictDoUpdate({
-      target: otRateSettings.id,
-      set: { weekdayMultiplier, holidayMultiplier, updatedAt: now },
-    })
-    .returning({
-      weekdayMultiplier: otRateSettings.weekdayMultiplier,
-      holidayMultiplier: otRateSettings.holidayMultiplier,
-    });
+  const result = await db.transaction(async (tx) => {
+    const [item] = await tx
+      .insert(otRateSettings)
+      .values({ id: 1, weekdayMultiplier, holidayMultiplier, updatedAt: now })
+      .onConflictDoUpdate({
+        target: otRateSettings.id,
+        set: { weekdayMultiplier, holidayMultiplier, updatedAt: now },
+      })
+      .returning({
+        weekdayMultiplier: otRateSettings.weekdayMultiplier,
+        holidayMultiplier: otRateSettings.holidayMultiplier,
+      });
 
-  return NextResponse.json({ item: item ?? DEFAULT_OT_RATE_SETTINGS });
+    let updatedEmployeesCount = 0;
+    if (applyToAllEmployees) {
+      const updatedEmployees = await tx
+        .update(employees)
+        .set({
+          otWeekdayMultiplier: weekdayMultiplier,
+          otHolidayMultiplier: holidayMultiplier,
+          updatedAt: now,
+        })
+        .where(isNull(employees.deletedAt))
+        .returning({ id: employees.id });
+      updatedEmployeesCount = updatedEmployees.length;
+    }
+
+    return {
+      item: item ?? DEFAULT_OT_RATE_SETTINGS,
+      updatedEmployeesCount,
+    };
+  });
+
+  return NextResponse.json(result);
 });

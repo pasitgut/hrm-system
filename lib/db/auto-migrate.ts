@@ -220,7 +220,7 @@ export async function ensureCoreLookupData(
 
   await database
     .insert(schema.otRateSettings)
-    .values({ id: 1, weekdayMultiplier: 1.5, holidayMultiplier: 3 })
+    .values({ id: 1, weekdayMultiplier: 1.5, holidayMultiplier: 2 })
     .onConflictDoNothing();
 
   await database
