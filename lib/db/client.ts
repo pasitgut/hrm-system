@@ -1,6 +1,6 @@
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { resolvePostgresOptions } from "@/lib/db/connection";
+import { resolvePostgresOptions, sanitizePostgresUrl } from "@/lib/db/connection";
 import * as schema from "@/lib/db/schema";
 
 type SqlClient = ReturnType<typeof postgres>;
@@ -10,7 +10,7 @@ let _sqlClient: SqlClient | null = null;
 let _db: DbClient | null = null;
 
 function createClient(connectionString: string): SqlClient {
-  return postgres(connectionString, resolvePostgresOptions(connectionString));
+  return postgres(sanitizePostgresUrl(connectionString), resolvePostgresOptions(connectionString));
 }
 
 function getSqlClient(): SqlClient {

@@ -1,5 +1,20 @@
-import { describe, expect, it } from "vitest";
-import { classifyDatabaseError, maskDatabaseUrl } from "@/lib/db/auto-migrate";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  classifyDatabaseError,
+  getRuntimeDatabaseConfigStatus,
+  maskDatabaseUrl,
+  shouldAutoMigrateOnBoot,
+} from "@/lib/db/auto-migrate";
+
+const ORIGINAL_VERCEL = process.env.VERCEL;
+const ORIGINAL_AUTO_MIGRATE = process.env.AUTO_MIGRATE_ON_BOOT;
+
+afterEach(() => {
+  if (ORIGINAL_VERCEL === undefined) delete process.env.VERCEL;
+  else process.env.VERCEL = ORIGINAL_VERCEL;
+  if (ORIGINAL_AUTO_MIGRATE === undefined) delete process.env.AUTO_MIGRATE_ON_BOOT;
+  else process.env.AUTO_MIGRATE_ON_BOOT = ORIGINAL_AUTO_MIGRATE;
+});
 
 describe("lib/db/auto-migrate diagnostics", () => {
   it("masks database passwords without altering host or user", () => {
@@ -57,5 +72,51 @@ describe("lib/db/auto-migrate diagnostics", () => {
     );
     expect(result.ready).toBe(false);
     expect(result.reason).toBe("missing_tables");
+  });
+
+  it("detects unrecognized startup configuration parameter errors (42704 / ?pgbouncer=true)", () => {
+    const err = Object.assign(new Error('unrecognized configuration parameter "pgbouncer"'), { code: "42704" });
+    const result = classifyDatabaseError(
+      err,
+      "postgresql://postgres.ref:pass@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true",
+    );
+    expect(result.ready).toBe(false);
+    expect(result.reason).toBe("invalid_url");
+    expect(result.hint).toContain("pgbouncer=true");
+  });
+
+  it("detects pooler / MaxClientsInSessionMode saturation (53300)", () => {
+    const err = Object.assign(new Error("MaxClientsInSessionMode: max clients reached"), { code: "53300" });
+    const result = classifyDatabaseError(
+      err,
+      "postgresql://postgres.ref:pass@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres",
+    );
+    expect(result.ready).toBe(false);
+    expect(result.reason).toBe("unreachable");
+    expect(result.hint).toContain("6543");
+  });
+
+  it("disables boot auto-migration on Vercel unless explicitly enabled", () => {
+    delete process.env.VERCEL;
+    delete process.env.AUTO_MIGRATE_ON_BOOT;
+    expect(shouldAutoMigrateOnBoot()).toBe(true);
+
+    process.env.VERCEL = "1";
+    expect(shouldAutoMigrateOnBoot()).toBe(false);
+
+    process.env.AUTO_MIGRATE_ON_BOOT = "true";
+    expect(shouldAutoMigrateOnBoot()).toBe(true);
+
+    delete process.env.VERCEL;
+    process.env.AUTO_MIGRATE_ON_BOOT = "false";
+    expect(shouldAutoMigrateOnBoot()).toBe(false);
+  });
+
+  it("validates DATABASE_URL format quickly without querying the database", () => {
+    expect(getRuntimeDatabaseConfigStatus("").ready).toBe(false);
+    expect(getRuntimeDatabaseConfigStatus("not-a-url").reason).toBe("invalid_url");
+    expect(
+      getRuntimeDatabaseConfigStatus("postgresql://postgres.ref:pass@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres"),
+    ).toEqual({ ready: true, migrated: true });
   });
 });

@@ -5,7 +5,7 @@ import postgres from "postgres";
 import { encodePermissionsForStorage } from "@/lib/auth/permissions";
 import { provisionMissingUserAccounts } from "@/lib/auth/provision-users";
 import { ROLE_DEFAULT_PERMISSIONS, USER_ROLES } from "@/lib/auth/roles";
-import { resolvePostgresOptions } from "@/lib/db/connection";
+import { resolvePostgresOptions, sanitizePostgresUrl } from "@/lib/db/connection";
 import * as schema from "@/lib/db/schema";
 
 export type DatabaseFailureReason =
@@ -138,6 +138,32 @@ export function classifyDatabaseError(error: unknown, connectionString?: string)
   }
 
   if (
+    codes.has("42704")
+    || /unrecognized configuration parameter/i.test(message)
+  ) {
+    return {
+      ready: false,
+      migrated: false,
+      reason: "invalid_url",
+      message: "Connection String มีพารามิเตอร์ที่ไม่รองรับ (เช่น ?pgbouncer=true)",
+      hint: "ลบ query parameter เช่น ?pgbouncer=true ออกจาก DATABASE_URL (ระบบปิด prepared statements ให้แล้วอัตโนมัติ)",
+    };
+  }
+
+  if (
+    codes.has("53300")
+    || /MaxClientsInSessionMode|too many clients/i.test(message)
+  ) {
+    return {
+      ready: false,
+      migrated: false,
+      reason: "unreachable",
+      message: "จำนวนการเชื่อมต่อฐานข้อมูลเต็ม (Pool / Session Mode Limit)",
+      hint: "ให้ใช้ Supabase Transaction Pooler พอร์ต 6543 สำหรับ DATABASE_URL และหลีกเลี่ยงการรัน Auto-Migration ตอน Cold Start บน Serverless",
+    };
+  }
+
+  if (
     codes.has("28P01")
     || codes.has("28000")
     || /password authentication failed|tenant or user not found|no pg_hba\.conf entry/i.test(message)
@@ -234,6 +260,26 @@ export async function ensureCoreLookupData(
     .onConflictDoNothing();
 }
 
+export function shouldAutoMigrateOnBoot(): boolean {
+  const flag = process.env.AUTO_MIGRATE_ON_BOOT?.trim().toLowerCase();
+  if (flag === "true" || flag === "1") return true;
+  if (flag === "false" || flag === "0") return false;
+  return !Boolean(process.env.VERCEL);
+}
+
+export function getRuntimeDatabaseConfigStatus(
+  connectionString = process.env.DATABASE_URL?.trim() ?? "",
+): DatabaseHealthStatus {
+  const trimmed = connectionString.trim();
+  if (!trimmed) {
+    return classifyDatabaseError(new Error("DATABASE_URL is not set"), "");
+  }
+  if (!parseUrlSafely(trimmed)) {
+    return classifyDatabaseError(new TypeError("Invalid URL"), trimmed);
+  }
+  return { ready: true, migrated: true };
+}
+
 export function resolveMigrationConnectionString(explicit?: string): string {
   return explicit?.trim() || process.env.DIRECT_DATABASE_URL?.trim() || process.env.DATABASE_URL?.trim() || "";
 }
@@ -249,7 +295,7 @@ export async function runDatabaseMigrations(explicitConnectionString?: string): 
   }
 
   const { prepare, ssl } = resolvePostgresOptions(connectionString, { isServerless: false });
-  const client = postgres(connectionString, {
+  const client = postgres(sanitizePostgresUrl(connectionString), {
     max: 1,
     prepare,
     ssl,

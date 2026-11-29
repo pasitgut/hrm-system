@@ -3,7 +3,12 @@ import { eq } from "drizzle-orm";
 import HrmShell from "@/components/hrm/HrmShell";
 import { isSystemAdminSession, SYSTEM_ADMIN_DISPLAY_NAME } from "@/lib/auth/admin";
 import { getCurrentUser, getUserAccess } from "@/lib/auth/dal";
-import { classifyDatabaseError, ensureDatabaseMigrated } from "@/lib/db/auto-migrate";
+import {
+  classifyDatabaseError,
+  ensureDatabaseMigrated,
+  getRuntimeDatabaseConfigStatus,
+  shouldAutoMigrateOnBoot,
+} from "@/lib/db/auto-migrate";
 import { db } from "@/lib/db/client";
 import { employees } from "@/lib/db/schema";
 import { getIntegrationStatus } from "@/lib/integrations/status";
@@ -11,6 +16,9 @@ import { getIntegrationStatus } from "@/lib/integrations/status";
 export const metadata = {
   title: "HRM",
   description: "ระบบ HRM สำหรับจัดการพนักงาน OT วันลา ทรัพย์สิน การอนุมัติ และรายงาน",
+  icons: {
+    icon: "/favicon.svg",
+  },
 };
 
 export default async function RootLayout({ children }) {
@@ -20,7 +28,9 @@ export default async function RootLayout({ children }) {
   // before this layout renders.
   const [integrations, dbBootStatus, sessionUser] = await Promise.all([
     Promise.resolve(getIntegrationStatus()),
-    ensureDatabaseMigrated(),
+    shouldAutoMigrateOnBoot()
+      ? ensureDatabaseMigrated()
+      : Promise.resolve(getRuntimeDatabaseConfigStatus()),
     getCurrentUser(),
   ]);
 

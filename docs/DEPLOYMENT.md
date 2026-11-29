@@ -26,7 +26,7 @@
 ### 2.1 Supabase (PostgreSQL)
 1. สร้างโปรเจกต์บน Supabase (แนะนำ Region **Singapore `ap-southeast-1`** ให้ตรงกับ Vercel `sin1`).
 2. เตรียม Connection String **2 เส้น** จาก **Connect → Connection String** โดยเลือก **Pooler (`*.pooler.supabase.com`)** และใช้ Username รูปแบบ `postgres.<project-ref>`:
-   - **Transaction Pooler (Port `6543` พร้อม `?pgbouncer=true`)** → ใช้เป็น `DATABASE_URL` สำหรับ Serverless Runtime (`lib/db/connection.ts` จะปิด `prepare` statement, เปิด `ssl: "require"`, และจำกัด pool `{ max: 5, idle_timeout: 20, connect_timeout: 15 }` ให้อัตโนมัติ)
+   - **Transaction Pooler (Port `6543`)** → ใช้เป็น `DATABASE_URL` สำหรับ Serverless Runtime (`lib/db/connection.ts` จะปิด `prepare` statement, ตัด query parameter อย่าง `?pgbouncer=true` ที่ `postgres.js` ไม่รองรับ, เปิด `ssl: "require"`, และจำกัด pool `{ max: 2, idle_timeout: 20, connect_timeout: 8 }` บน Vercel ให้อัตโนมัติ)
    - **Session Pooler (Port `5432` บน `*.pooler.supabase.com`)** → ใช้เป็น `DIRECT_DATABASE_URL` สำหรับการรัน Drizzle Migration อัตโนมัติตอนเริ่มเซิร์ฟเวอร์ (`instrumentation.ts` / `lib/db/auto-migrate.ts`) และ `npm run db:migrate`
 
 > [!WARNING]
@@ -69,8 +69,9 @@ openssl rand -base64 32
 
 | ตัวแปร | จำเป็น | ใช้ใน | คำอธิบาย |
 | :--- | :---: | :--- | :--- |
-| `DATABASE_URL` | จำเป็น | Runtime (Vercel / Server) | Supabase Transaction Pooler (`aws-0-<region>.pooler.supabase.com:6543/postgres?pgbouncer=true`) |
+| `DATABASE_URL` | จำเป็น | Runtime (Vercel / Server) | Supabase Transaction Pooler (`aws-0-<region>.pooler.supabase.com:6543/postgres` — ไม่ต้องใส่ `?pgbouncer=true`) |
 | `DIRECT_DATABASE_URL` | แนะนำ (Migration) | Startup Auto-Migrate / CLI | Supabase Session Pooler (`aws-0-<region>.pooler.supabase.com:5432/postgres`) สำหรับรัน `drizzle/` Migration (รองรับ IPv4 บน Supabase Free ไม่ต้องใช้ `db.*.supabase.co`) |
+| `AUTO_MIGRATE_ON_BOOT` | ไม่บังคับ | Runtime (Vercel / Docker) | ตั้งเป็น `true` หากต้องการรัน Auto-Migration ตอนเริ่มเซิร์ฟเวอร์ (ค่าเริ่มต้น: `false` บน Vercel เพื่อเลี่ยง Cold Start ช้า/แย่ง Pooler, `true` บน Docker/Local) |
 | `TEST_DATABASE_URL` | เฉพาะ Test | Local / CI Test | ฐานข้อมูลแยกสำหรับการทดสอบ **ห้ามชี้ไปที่ Production** |
 | `JWT_SECRET` | จำเป็น | Runtime (Server) | คีย์ลับสำหรับ JWT Session และ Upload Token |
 | `ADMIN_PASSWORD` | แนะนำ (Security) | Runtime (Server) | รหัสผ่านของบัญชีผู้ดูแลระบบกลาง (`admin`) — หากไม่ตั้งค่า ระบบจะใช้ค่าเริ่มต้น `admin` |
@@ -106,7 +107,7 @@ DATABASE_URL="postgresql://user:pass@localhost:5432/db" npm run db:check
 *(หมายเหตุ: ในเครื่องที่ติดตั้ง Bun สามารถรันผ่าน `bun run` แทน `npm run` ได้)*
 
 ### 4.2 การสร้างตารางอัตโนมัติ (Auto-Migration) และรัน Migration ด้วยตนเอง
-ระบบมีกลไก **Auto-Migration อัตโนมัติตอนเริ่มเซิร์ฟเวอร์** (`instrumentation.ts` → `lib/db/auto-migrate.ts`) เมื่อเริ่ม Instance หรือเปิดหน้าเว็บครั้งแรก:
+ระบบมีกลไก **Auto-Migration อัตโนมัติตอนเริ่มเซิร์ฟเวอร์** (`instrumentation.ts` → `lib/db/auto-migrate.ts`) เมื่อเริ่ม Instance บน Docker/Local (หรือเมื่อตั้งค่า `AUTO_MIGRATE_ON_BOOT=true`; บน Vercel จะปิดไว้เป็นค่าเริ่มต้น `false` เพื่อลด Cold Start latency และไม่ให้ Serverless functions แย่ง Session Pooler พร้อมกัน):
 - ระบบจะรันไฟล์ SQL ทั้งหมดในโฟลเดอร์ `drizzle/` โดยใช้ `DIRECT_DATABASE_URL` (Session Pooler `:5432`) และ fallback ไป `DATABASE_URL` ให้อัตโนมัติ พร้อมเติมข้อมูลพื้นฐาน (`employment_statuses`, `employment_types`, `request_statuses`, `leave_types`, `ot_rate_settings`) และสร้างบัญชีผู้ใช้ (`users`) อัตโนมัติแบบ idempotent ให้พนักงานที่ปฏิบัติงานอยู่ซึ่งมีอีเมลถูกต้องแต่ยังไม่มีบัญชี (รหัสผ่านเริ่มต้น = รหัสพนักงาน 4 หลัก และ `must_change_password = true`)
 - หากเชื่อมต่อฐานข้อมูลไม่ได้หรือยังไม่มีตาราง ระบบจะแสดงแบนเนอร์แจ้งสาเหตุและคำแนะนำชัดเจนบนหน้าเว็บ (เช่น แจ้งเตือนกรณีใช้ `db.*.supabase.co` ซึ่งเป็น IPv6 บน Vercel)
 
@@ -169,7 +170,7 @@ Vercel จำกัดขนาด Request/Response Body ของ Serverless Fu
    - ตรวจสอบ Region ให้เป็น **Singapore (`sin1`)** ซึ่งระบุไว้ใน [vercel.json](../vercel.json) เพื่อลด Latency ระหว่าง Vercel ↔ Supabase
 3. **กรอก Environment Variables:**
    - ใส่ตัวแปรทั้งหมดในหัวข้อที่ 3 แยกตาม Environment (**Production**, **Preview**)
-   - ตรวจสอบว่า `DATABASE_URL` ใช้ Transaction Pooler (`*.pooler.supabase.com:6543/postgres?pgbouncer=true`) และ `DIRECT_DATABASE_URL` ใช้ Session Pooler (`*.pooler.supabase.com:5432/postgres`) และตั้งค่า Secret ทั้งหมดเป็น Encrypted Env Vars (ไม่ต้องใส่เครื่องหมาย `"` ครอบค่า)
+   - ตรวจสอบว่า `DATABASE_URL` ใช้ Transaction Pooler (`*.pooler.supabase.com:6543/postgres` — ไม่ต้องต่อ `?pgbouncer=true` หากมีอยู่โค้ดจะตัดให้อัตโนมัติ) และ `DIRECT_DATABASE_URL` ใช้ Session Pooler (`*.pooler.supabase.com:5432/postgres`) และตั้งค่า Secret ทั้งหมดเป็น Encrypted Env Vars (ไม่ต้องใส่เครื่องหมาย `"` ครอบค่า)
 4. **รัน Migration แล้ว Deploy:**
    - รัน `npm run db:migrate` ให้เรียบร้อยก่อน Traffic เข้า Production
    - กด Deploy และแนะนำให้ทดสอบบน **Preview Deployment** ก่อน Promote เป็น Production

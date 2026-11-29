@@ -256,7 +256,9 @@ export default function PayrollModule({ permissions = [] }) {
   const periodHeading = `เงินเดือน — งวด ${getShortMonthLabel(month)} ${toBuddhistYear(year)}`;
   const periodDescription = payroll
     ? `ตัดรอบ ${formatThaiDate(payroll.periodStart)} – ${formatThaiDate(payroll.periodEnd)} · จ่าย ${formatThaiDate(payroll.payDate)} · ${payroll.companyName}${ssoMaxLabel ? ` · ${ssoMaxLabel}` : ""}`
-    : "กำลังโหลดข้อมูลรอบเงินเดือนจากระบบ HRM…";
+    : loading
+      ? "กำลังโหลดข้อมูลรอบเงินเดือนจากระบบ HRM…"
+      : (loadError || "ไม่พบข้อมูลรอบเงินเดือนสำหรับงวดที่เลือก");
 
   return (
     <div className="hrm-page space-y-5">

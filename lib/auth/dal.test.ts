@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
-import { ApiAuthError, requireApiAnyPermission, requireApiPermission, requireApiUser } from "@/lib/auth/dal";
+import { ApiAuthError, requireApiAnyPermission, requireApiPermission, requireApiUser, withApiAuth } from "@/lib/auth/dal";
 import { COOKIE_NAME, createSessionToken, type SessionPayload } from "@/lib/auth/session";
 import { users } from "@/lib/db/schema";
 import { closeDb, db, resetDb } from "@/tests/setup/db";
@@ -89,5 +89,20 @@ describe("requireApiPermission / requireApiAnyPermission", () => {
 
     await expect(requireApiAnyPermission(request, "ot.approve", "ot.view_company")).resolves.toMatchObject({ sub: user.id });
     await expect(requireApiAnyPermission(request, "ot.approve", "leave.approve")).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe("withApiAuth", () => {
+  it("returns a structured 503 JSON response when a database connection error is thrown", async () => {
+    const err = Object.assign(new Error('unrecognized configuration parameter "pgbouncer"'), { code: "42704" });
+    const handler = withApiAuth(async () => {
+      throw err;
+    });
+
+    const response = await handler();
+    expect(response.status).toBe(503);
+    const body = await response.json();
+    expect(body.reason).toBe("invalid_url");
+    expect(body.error).toContain("pgbouncer=true");
   });
 });

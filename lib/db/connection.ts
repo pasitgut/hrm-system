@@ -38,6 +38,32 @@ export function isRemoteDatabaseUrl(connectionString: string): boolean {
   return !LOCAL_HOSTS.has(hostname);
 }
 
+const UNSUPPORTED_POSTGRES_QUERY_PARAMS = new Set([
+  "pgbouncer",
+  "connection_limit",
+  "pool_timeout",
+  "schema",
+  "supa",
+]);
+
+/**
+ * Strips Prisma/Supavisor-specific query flags (e.g. `?pgbouncer=true`) that
+ * `postgres.js` would otherwise send in the PostgreSQL StartupMessage and fail
+ * with `42704 unrecognized configuration parameter`.
+ */
+export function sanitizePostgresUrl(connectionString: string): string {
+  const trimmed = connectionString.trim();
+  if (!trimmed) return "";
+  const parsed = parseUrlSafely(trimmed);
+  if (!parsed) return trimmed;
+  for (const key of [...parsed.searchParams.keys()]) {
+    if (UNSUPPORTED_POSTGRES_QUERY_PARAMS.has(key.toLowerCase())) {
+      parsed.searchParams.delete(key);
+    }
+  }
+  return parsed.toString();
+}
+
 export type ResolvedPostgresOptions = Pick<
   postgres.Options<Record<string, postgres.PostgresType>>,
   "prepare" | "ssl" | "max" | "idle_timeout" | "connect_timeout"
@@ -65,11 +91,12 @@ export function resolvePostgresOptions(
   const ssl: ResolvedPostgresOptions["ssl"] = sslMode === "disable" || (isLocal && sslMode !== "require")
     ? false
     : "require";
-  const isManaged = isSupabase || isNeon || !isLocal || (options.isServerless ?? Boolean(process.env.VERCEL));
+  const isVercelRuntime = options.isServerless ?? Boolean(process.env.VERCEL);
+  const isManaged = isSupabase || isNeon || !isLocal || isVercelRuntime;
 
   return {
     prepare,
     ssl,
-    ...(isManaged ? { max: 5, idle_timeout: 20, connect_timeout: 15 } : {}),
+    ...(isManaged ? { max: isVercelRuntime ? 2 : 5, idle_timeout: 20, connect_timeout: isVercelRuntime ? 8 : 15 } : {}),
   };
 }

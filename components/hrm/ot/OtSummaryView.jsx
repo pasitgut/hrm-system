@@ -71,9 +71,11 @@ function IndividualSummary({ month, onMonthChange, summary, loading, error, back
         {summary ? <span className="text-xs leading-5 text-muted-foreground">{summary.employeeName}</span> : null}
       </div>
       <MonthNav month={month} onChange={onMonthChange} />
-      {error ? <p className="text-xs leading-5 text-status-danger">{error}</p> : null}
-      {loading || !summary ? (
+      {error ? <p role="alert" className="text-xs leading-5 text-status-danger">{error}</p> : null}
+      {loading ? (
         <p className="text-xs leading-5 text-muted-foreground">กำลังโหลดข้อมูล...</p>
+      ) : !summary ? (
+        !error ? <p className="text-xs leading-5 text-muted-foreground">ไม่พบข้อมูลสรุป OT ในงวดนี้</p> : null
       ) : (
         <div className="grid grid-cols-1 gap-x-4 gap-y-3 border-y border-border py-3 sm:grid-cols-3">
           <SummaryCard icon={RiCheckboxCircleLine} label="ชั่วโมงที่อนุมัติแล้ว" value={`${summary.totalApprovedHours} ชม.`} helper={`${summary.byStatus.approved} รายการ`} />
@@ -114,17 +116,20 @@ export function OtSummaryView({ refreshKey = 0, mode = undefined }) {
     if (targetEmployeeId) query.set("employeeId", targetEmployeeId);
 
     fetch(`/api/ot/summary?${query.toString()}`)
-      .then((response) => {
-        if (!response.ok) throw new Error("failed to load");
-        return response.json();
+      .then(async (response) => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || "ไม่สามารถโหลดสรุป OT ได้");
+        return payload;
       })
       .then((payload) => {
         if (cancelled) return;
         if (payload.scope === "company") setCompanySummary(payload);
         else setIndividualSummary(payload);
       })
-      .catch(() => {
-        if (!cancelled) setError("ไม่สามารถโหลดสรุป OT ได้");
+      .catch((fetchError) => {
+        if (!cancelled) {
+          setError(fetchError instanceof Error && fetchError.message ? fetchError.message : "ไม่สามารถโหลดสรุป OT ได้");
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

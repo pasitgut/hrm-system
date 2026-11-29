@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { NextResponse, type NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
+import { classifyDatabaseError, maskDatabaseUrl } from "@/lib/db/auto-migrate";
 import { users } from "@/lib/db/schema";
 import { getSystemAdminPermissions, isSystemAdminSession, isSystemAdminUserId } from "@/lib/auth/admin";
 import { hasAnyPermission, hasPermission, type PermissionKey } from "@/lib/auth/permissions";
@@ -129,8 +130,43 @@ export async function requireAdminDataApiUser(request: NextRequest): Promise<Ses
   return user;
 }
 
+const DB_ERROR_CODES = new Set([
+  "ENETUNREACH",
+  "EAI_AGAIN",
+  "ENOTFOUND",
+  "ETIMEDOUT",
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "CONNECT_TIMEOUT",
+  "28P01",
+  "28000",
+  "42P01",
+  "42704",
+  "53300",
+  "57P01",
+  "08000",
+  "08003",
+  "08006",
+]);
+
+const DB_ERROR_MESSAGE_PATTERN =
+  /DATABASE_URL is not set|MaxClientsInSessionMode|too many clients|unrecognized configuration parameter|password authentication failed|CONNECT_TIMEOUT|ENETUNREACH|ECONNREFUSED/i;
+
+function isDatabaseConnectionError(error: unknown, depth = 0): boolean {
+  if (!error || depth > 4 || typeof error !== "object") return false;
+  const record = error as { code?: unknown; message?: unknown; cause?: unknown; errors?: unknown[] };
+  if (typeof record.code === "string" && DB_ERROR_CODES.has(record.code)) return true;
+  if (typeof record.message === "string" && DB_ERROR_MESSAGE_PATTERN.test(record.message)) return true;
+  if (record.cause && isDatabaseConnectionError(record.cause, depth + 1)) return true;
+  if (Array.isArray(record.errors)) {
+    return record.errors.some((nested) => isDatabaseConnectionError(nested, depth + 1));
+  }
+  return false;
+}
+
 // Wraps a Route Handler body so every handler gets consistent 401/403 JSON
-// responses without repeating a try/catch around requireApiUser/requireApiRole.
+// responses without repeating a try/catch around requireApiUser/requireApiRole,
+// and translates DB connection/pooler failures into a structured 503 response.
 export function withApiAuth<Args extends unknown[]>(
   handler: (...args: Args) => Promise<Response>,
 ): (...args: Args) => Promise<Response> {
@@ -140,6 +176,22 @@ export function withApiAuth<Args extends unknown[]>(
     } catch (error) {
       if (error instanceof ApiAuthError) {
         return NextResponse.json({ error: error.message }, { status: error.status });
+      }
+      if (isDatabaseConnectionError(error)) {
+        const status = classifyDatabaseError(error, process.env.DATABASE_URL);
+        const rawUrl = process.env.DATABASE_URL?.trim();
+        const maskedUrl = rawUrl ? maskDatabaseUrl(rawUrl) : "(unset)";
+        console.error(
+          `API database error [${status.reason}] (${maskedUrl}):`,
+          error instanceof Error ? error.message : String(error),
+        );
+        return NextResponse.json(
+          {
+            error: status.hint ? `${status.message} — ${status.hint}` : (status.message ?? "เชื่อมต่อฐานข้อมูลไม่สำเร็จ"),
+            reason: status.reason,
+          },
+          { status: 503 },
+        );
       }
       throw error;
     }

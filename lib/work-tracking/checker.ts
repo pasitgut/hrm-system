@@ -2,6 +2,8 @@ import "server-only";
 
 const BASE_URL = "https://checker.thomeinspector.com";
 const CACHE_TTL_MS = 120_000;
+const CHECKER_TIMEOUT_MS = 15_000;
+const MAX_CHECKER_PAGES = 50;
 
 export interface CheckerRow {
   request_status: string;
@@ -68,7 +70,10 @@ export function groupCheckerByKey(
 }
 
 async function createSession(state: SessionState): Promise<void> {
-  const response = await fetch(`${BASE_URL}/adminlogin`, { cache: "no-store" });
+  const response = await fetch(`${BASE_URL}/adminlogin`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(CHECKER_TIMEOUT_MS),
+  });
   const setCookie = response.headers.get("set-cookie");
   if (!setCookie) throw new Error("API Checker did not return a session cookie");
   const match = setCookie.match(/(?:^|,\s*)ci_session=([^;,]+)/);
@@ -93,6 +98,7 @@ async function login(state: SessionState): Promise<void> {
     },
     body,
     cache: "no-store",
+    signal: AbortSignal.timeout(CHECKER_TIMEOUT_MS),
   });
 
   const location = response.headers.get("location") ?? "";
@@ -133,6 +139,7 @@ async function fetchPage(
     },
     body,
     cache: "no-store",
+    signal: AbortSignal.timeout(CHECKER_TIMEOUT_MS),
   });
 
   const text = await response.text();
@@ -157,7 +164,7 @@ async function getAllData(
   const allData: CheckerRow[] = [];
   let page = 0;
 
-  while (true) {
+  while (page < MAX_CHECKER_PAGES) {
     let retry = 0;
     let data: CheckerRow[] | "HTML" | null = null;
     while (retry < 3) {
