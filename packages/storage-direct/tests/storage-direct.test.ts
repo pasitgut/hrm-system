@@ -41,7 +41,7 @@ describe("@hrm/storage-direct", () => {
   });
 
   it("downloads objects with the service key", async () => {
-    const fetchImpl = (async () => new Response(new Uint8Array([1, 2, 3]))) as typeof fetch;
+    const fetchImpl = (async () => new Response(new Uint8Array([1, 2, 3]))) as unknown as typeof fetch;
     const buffer = await downloadStorageObject("salary-slips/u/f.xlsx", { ...config, fetchImpl });
     expect([...buffer]).toEqual([1, 2, 3]);
   });

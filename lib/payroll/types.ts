@@ -1,6 +1,6 @@
 import type { SocialSecurityRateRule } from "@/lib/settings/socialSecuritySettings";
 
-export type PayrollLine = { label: string; amount: number };
+export type PayrollLine = { code?: string; label: string; amount: number };
 
 export type PayrollLeaveLine = { type: string; startOn: string; endOn: string; session: string };
 

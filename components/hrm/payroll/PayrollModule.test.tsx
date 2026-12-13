@@ -369,7 +369,7 @@ describe("PayrollModule (HRM-linked dashboard & separate salary slip tab)", () =
     );
 
     // Switch to Excel import mode
-    fireEvent.click(screen.getByRole("button", { name: "นำเข้าไฟล์ Excel (.xlsx)" }));
+    fireEvent.click(screen.getByRole("button", { name: "ไฟล์ Excel จากระบบเดิม (.xlsx)" }));
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
     expect(fileInput).not.toBeNull();
     const excelFile = new File(["dummy"], "payroll-oct.xlsx", {

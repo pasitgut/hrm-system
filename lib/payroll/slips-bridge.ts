@@ -12,6 +12,41 @@ function addAmount(bucket: Record<string, number>, key: string, satang: number) 
   bucket[key] = (bucket[key] ?? 0) + satang;
 }
 
+// Code-first mapping (standard payroll codes from lib/payroll/calculate.ts),
+// then label heuristics for built-in rows that carry no code, then buckets.
+const INCOME_KEY_BY_CODE: Record<string, string> = {
+  INT001: "salary", salary: "salary", DAILY_WAGE: "salary",
+  INT002: "ot", ot: "ot",
+  INT003: "attendance_bonus", attendance_bonus: "attendance_bonus",
+  INT008: "compensation", compensation: "compensation",
+  INT1801001: "bonus", bonus: "bonus",
+  INT19: "housing", housing: "housing",
+  license: "license",
+  Tel: "phone", phone: "phone",
+};
+
+const DEDUCTION_KEY_BY_CODE: Record<string, string> = {
+  DDT003: "leave", leave: "leave",
+  DDT004: "late", late: "late",
+  DDT005: "absence", absence: "absence",
+  DDT006: "provident_fund", provident_fund: "provident_fund",
+  DDT009: "loan", loan: "loan",
+  SYS001: "social_security", social_security: "social_security",
+  SYS002: "tax", tax: "tax",
+  // SYSWELFARE (สวัสดิการ) has no dedicated slip line in the template;
+  // it stays in the fallback bucket below so totals still reconcile.
+};
+
+function mapIncomeToSlipKey(code: string | undefined, label: string): string {
+  if (code && INCOME_KEY_BY_CODE[code]) return INCOME_KEY_BY_CODE[code];
+  return mapIncomeLabelToSlipKey(label);
+}
+
+function mapDeductionToSlipKey(code: string | undefined, label: string): string {
+  if (code && DEDUCTION_KEY_BY_CODE[code]) return DEDUCTION_KEY_BY_CODE[code];
+  return mapDeductionLabelToSlipKey(label);
+}
+
 function mapIncomeLabelToSlipKey(label: string): string {
   if (label === "เงินเดือน") return "salary";
   if (label.includes("ล่วงเวลา") || /\bOT\b/i.test(label)) return "ot";
@@ -37,12 +72,12 @@ function mapDeductionLabelToSlipKey(label: string): string {
 export function payrollRowToSlipData(row: PayrollRow, year: number, month: number): SlipData {
   const incomes: Record<string, number> = {};
   for (const item of row.incomes) {
-    addAmount(incomes, mapIncomeLabelToSlipKey(item.label), toSatang(item.amount));
+    addAmount(incomes, mapIncomeToSlipKey(item.code, item.label), toSatang(item.amount));
   }
 
   const deductions: Record<string, number> = {};
   for (const item of row.deductions) {
-    addAmount(deductions, mapDeductionLabelToSlipKey(item.label), toSatang(item.amount));
+    addAmount(deductions, mapDeductionToSlipKey(item.code, item.label), toSatang(item.amount));
   }
 
   const incomeTotal = Object.values(incomes).reduce((sum, value) => sum + value, 0);

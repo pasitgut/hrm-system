@@ -55,6 +55,13 @@ export function createDocumentExportClient(config: DocumentExportClientConfig) {
       return renderBinary("/v1/render/meeting-report", payload, requestId);
     },
 
+    renderSalarySlips(
+      payload: { format: ExportFormat; items: unknown[] },
+      requestId?: string,
+    ): Promise<Response> {
+      return renderBinary("/v1/render/salary-slips", payload, requestId);
+    },
+
     renderPdfMake(
       payload: { definition: Record<string, unknown>; fileName?: string },
       requestId?: string,

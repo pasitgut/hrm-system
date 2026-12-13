@@ -394,31 +394,31 @@ export function buildPayrollRow(
   // Reconstruct itemized PayrollLine arrays preserving original labels where available
   const incomes: PayrollLine[] = [];
   if (baseSalary != null && (baseSalary > 0 || !isDailyEmployee)) {
-    incomes.push({ label: "เงินเดือน", amount: incomeBreakdown.INT001 });
+    incomes.push({ code: "INT001", label: "เงินเดือน", amount: incomeBreakdown.INT001 });
   }
   for (const col of STANDARD_INCOME_COLUMNS) {
     if (col.code === "INT001" || col.code === "INT002") continue;
     const amount = incomeBreakdown[col.code];
     if (amount > 0) {
-      incomes.push({ label: profileIncomeLabels.get(col.code) ?? col.label, amount });
+      incomes.push({ code: col.code, label: profileIncomeLabels.get(col.code) ?? col.label, amount });
     }
   }
   for (const custom of customFixedIncomes) {
-    if (custom.amount > 0) incomes.push({ label: custom.label, amount: custom.amount });
+    if (custom.amount > 0) incomes.push({ code: custom.code, label: custom.label, amount: custom.amount });
   }
   if (otAmount != null && incomeBreakdown.INT002 > 0) {
-    incomes.push({ label: "ค่าล่วงเวลา (OT)", amount: incomeBreakdown.INT002 });
+    incomes.push({ code: "INT002", label: "ค่าล่วงเวลา (OT)", amount: incomeBreakdown.INT002 });
   }
 
   const deductions: PayrollLine[] = [];
   for (const col of STANDARD_DEDUCTION_COLUMNS) {
     const amount = deductionBreakdown[col.code];
     if (amount > 0) {
-      deductions.push({ label: profileDeductionLabels.get(col.code) ?? col.label, amount });
+      deductions.push({ code: col.code, label: profileDeductionLabels.get(col.code) ?? col.label, amount });
     }
   }
   for (const custom of customFixedDeductions) {
-    if (custom.amount > 0) deductions.push({ label: custom.label, amount: custom.amount });
+    if (custom.amount > 0) deductions.push({ code: custom.code, label: custom.label, amount: custom.amount });
   }
 
   const hasSalaryBasis = baseSalary != null || isDailyEmployee;

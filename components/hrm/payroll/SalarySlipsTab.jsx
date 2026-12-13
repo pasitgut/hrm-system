@@ -403,7 +403,7 @@ export function SalarySlipsTab({
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            จากข้อมูลระบบ HRM
+            จากระบบใหม่ (HRM)
           </button>
           <button
             type="button"
@@ -416,7 +416,7 @@ export function SalarySlipsTab({
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            นำเข้าไฟล์ Excel (.xlsx)
+            ไฟล์ Excel จากระบบเดิม (.xlsx)
           </button>
         </div>
 
@@ -615,7 +615,7 @@ export function SalarySlipsTab({
         <>
           <section aria-label="ออกสลิปเงินเดือนจากไฟล์ Excel" className="space-y-4 rounded-lg border border-border bg-card p-5">
             <SectionHeading
-              title="อัปโหลดไฟล์ Excel เงินเดือน (.xlsx)"
+              title="อัปโหลดไฟล์ Excel เงินเดือน (.xlsx) — จากระบบเดิม"
               description="เลือกไฟล์รายเดือนตั้งแต่เดือนมกราคมจนถึงเดือนที่ต้องการออกสลิป ระบบจะรวมยอดเงินได้ ภาษี ประกันสังคม และกองทุนสำรองเลี้ยงชีพสะสมตั้งแต่ต้นปีให้อัตโนมัติ (ไม่บันทึกลงฐานข้อมูล)"
             />
 

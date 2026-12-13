@@ -342,3 +342,31 @@ describe("HRM payroll to salary slip bridge and statutory exports", () => {
     expect(pdfBuffer.subarray(0, 5).toString("utf8")).toBe("%PDF-");
   });
 });
+
+describe("payrollRowToSlipData code-first mapping", () => {
+  it("maps standard payroll codes to slip fields even when labels differ", () => {
+    const row = makePeriodPayroll(2).rows[0];
+    const slip = payrollRowToSlipData(
+      {
+        ...row,
+        incomes: [
+          { code: "INT19", label: "บ้านพักส่วนตัว", amount: 500 },
+          { code: "DAILY_WAGE", label: "ค่าแรงรายวัน", amount: 300 },
+        ],
+        deductions: [
+          { code: "SYSWELFARE", label: "สวัสดิการพนักงาน", amount: 100 },
+          { code: "DDT004", label: "มาสายช่วงเช้า", amount: 50 },
+        ],
+      },
+      2026,
+      2,
+    );
+    expect(slip.incomes.housing).toBe(50_000);
+    expect(slip.incomes.salary).toBe(30_000);
+    expect(slip.deductions.late).toBe(5_000);
+    // No dedicated slip line for welfare: kept in the fallback bucket so
+    // totals still reconcile with payroll net pay.
+    expect(slip.deductions.loan).toBe(10_000);
+    expect(slip.netPay).toBe(slip.incomeTotal - slip.deductionTotal);
+  });
+});

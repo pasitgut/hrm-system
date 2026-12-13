@@ -7,6 +7,8 @@ import { configurePdfMake, createPdfMakeBuffer } from "./pdfmake";
 import { renderMeetingReportPdf, type MeetingExportPayload } from "./renderers/meeting-pdf";
 import { renderMeetingReportXlsx } from "./renderers/meeting-xlsx";
 import { registerSalaryRoutes } from "./salary-routes";
+import { createExcel as createSalaryExcel, createPdf as createSalaryPdf, type ExportSlip } from "@hrm/salary-domain";
+import { ASSETS_DIR } from "./pdfmake";
 
 export type CreateDocumentExportAppOptions = {
   internalSecret?: () => string | undefined;
@@ -130,6 +132,38 @@ export function createDocumentExportApp(options: CreateDocumentExportAppOptions 
             "Content-Type": "application/pdf",
             "Content-Disposition": `attachment; filename="${baseName}.pdf"`,
             "Cache-Control": "no-store",
+          },
+        });
+      })
+      .post("/salary-slips", async ({ body, set }) => {
+        const parsed = z
+          .object({
+            format: ExportFormatSchema,
+            items: z.array(z.record(z.string(), z.unknown())).min(1).max(10_000),
+          })
+          .safeParse(body);
+        if (!parsed.success) {
+          set.status = 400;
+          return {
+            success: false,
+            error: parsed.error.issues[0]?.message ?? "Invalid salary slips payload",
+            code: "INVALID_BODY",
+          };
+        }
+        configurePdfMake();
+        const items = parsed.data.items as unknown as ExportSlip[];
+        const salaryDeps = { assetsDir: ASSETS_DIR, createPdfMakeBuffer };
+        const buffer = parsed.data.format === "pdf"
+          ? await createSalaryPdf(items, salaryDeps)
+          : await createSalaryExcel(items, ASSETS_DIR);
+        return new Response(new Uint8Array(buffer), {
+          status: 200,
+          headers: {
+            "Content-Type": parsed.data.format === "pdf"
+              ? "application/pdf"
+              : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
           },
         });
       })

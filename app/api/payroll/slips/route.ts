@@ -6,6 +6,7 @@ import { describeIncompleteRows } from "@/lib/payroll/readiness";
 import { createHrmPeriodSlips } from "@/lib/payroll/slips-bridge";
 import { createExcel, createPdf } from "@/lib/salary-slips/documents";
 import { salaryRoute } from "@/app/api/salary-slips/_shared";
+import { createDocumentExportClient, ServiceClientError } from "@hrm/service-clients";
 
 export const runtime = "nodejs";
 
@@ -49,15 +50,51 @@ export const POST = salaryRoute(async (request: NextRequest) => {
     return NextResponse.json({ error: "ไม่พบรายการสลิปที่พร้อมส่งออก" }, { status: 404 });
   }
 
-  const buffer = parsed.format === "pdf" ? await createPdf(items) : await createExcel(items);
   const periodSlug = `${parsed.year}-${String(parsed.month).padStart(2, "0")}`;
+  const fileName = `hrm-salary-slips-${periodSlug}.${parsed.format}`;
+  const contentType = parsed.format === "pdf"
+    ? "application/pdf"
+    : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
+  // Preferred path: render in document-export-service (bundled template/
+  // fonts, zero local assets needed in this process). Local rendering is
+  // the fallback when EXPORT_SERVICE_URL is unset (standalone monolith).
+  const exportServiceUrl = process.env.EXPORT_SERVICE_URL?.trim();
+  if (exportServiceUrl) {
+    try {
+      const client = createDocumentExportClient({
+        baseUrl: exportServiceUrl,
+        internalSecret: process.env.INTERNAL_SERVICE_SECRET?.trim(),
+      });
+      const upstream = await client.renderSalarySlips(
+        { format: parsed.format, items },
+        request.headers.get("x-request-id") ?? undefined,
+      );
+      return new Response(upstream.body, {
+        headers: {
+          "Content-Type": upstream.headers.get("content-type") ?? contentType,
+          "Content-Disposition": `attachment; filename="${fileName}"`,
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    } catch (error) {
+      console.error(
+        "HRM salary slip render via document-export-service failed:",
+        error instanceof ServiceClientError ? error.message : error instanceof Error ? error.message : String(error),
+      );
+      return NextResponse.json(
+        { error: "สร้างไฟล์สลิปเงินเดือนไม่สำเร็จ (document-export-service ไม่พร้อมใช้งาน)" },
+        { status: 502 },
+      );
+    }
+  }
+
+  const buffer = parsed.format === "pdf" ? await createPdf(items) : await createExcel(items);
   return new Response(bufferToReadableStream(buffer), {
     headers: {
-      "Content-Type": parsed.format === "pdf"
-        ? "application/pdf"
-        : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="hrm-salary-slips-${periodSlug}.${parsed.format}"`,
+      "Content-Type": contentType,
+      "Content-Disposition": `attachment; filename="${fileName}"`,
       "Content-Length": String(buffer.byteLength),
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
