@@ -59,7 +59,58 @@ function buildWorkbookBatches(files) {
   return batches;
 }
 
+// Preferred path: upload each workbook straight to storage via a signed
+// URL (no 4.5 MB serverless body ceiling), then parse by reference.
+// Falls back to the legacy multipart batch flow when direct upload is not
+// configured on the server (503 STORAGE_DIRECT_UNCONFIGURED).
+async function tryParseViaDirectUpload(files, onProgress) {
+  const stored = [];
+  for (let index = 0; index < files.length; index += 1) {
+    const file = files[index];
+    onProgress?.(`กำลังอัปโหลดไฟล์ที่ ${index + 1}/${files.length}…`);
+    const urlResponse = await fetch("/api/salary-slips/upload-url", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fileName: file.name }),
+    });
+    const urlPayload = await urlResponse.json().catch(() => ({}));
+    if (!urlResponse.ok) {
+      throw new Error(
+        urlPayload.code === "STORAGE_DIRECT_UNCONFIGURED"
+          ? "DIRECT_UNAVAILABLE"
+          : urlPayload.error || "เตรียมอัปโหลดไฟล์ไม่สำเร็จ",
+      );
+    }
+    const putResponse = await fetch(urlPayload.signedUrl, {
+      method: "PUT",
+      body: file,
+      headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+    });
+    if (!putResponse.ok) throw new Error("อัปโหลดไฟล์ตรงไม่สำเร็จ");
+    stored.push({ path: urlPayload.path, name: file.name });
+  }
+  onProgress?.("กำลังอ่านไฟล์ Excel…");
+  const parseResponse = await fetch("/api/salary-slips/parse", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ files: stored }),
+  });
+  const parsePayload = await parseResponse.json().catch(() => ({}));
+  if (!parseResponse.ok) {
+    throw new Error(parsePayload.error || "อ่านไฟล์ Excel ไม่สำเร็จ");
+  }
+  return parsePayload.rows ?? [];
+}
+
 async function parseFilesInBatches(files, onProgress) {
+  try {
+    return await tryParseViaDirectUpload(files, onProgress);
+  } catch (error) {
+    const directUnavailable = error instanceof Error && error.message === "DIRECT_UNAVAILABLE";
+    const hasOversized = files.some((file) => file.size > MAX_SINGLE_WORKBOOK_BYTES);
+    if (!directUnavailable && hasOversized) throw error;
+    // Small files: fall through to the legacy multipart batch flow.
+  }
   const batches = buildWorkbookBatches(files);
   const combinedRows = [];
   for (let index = 0; index < batches.length; index += 1) {

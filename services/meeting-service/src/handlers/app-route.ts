@@ -13,6 +13,7 @@ import {
 import { MAX_FEEDBACK_IMAGES } from "@hrm/meeting-domain";
 import {
   FeedbackImageError,
+  parseRemoteFeedbackImages,
   prepareFeedbackImages,
   type PreparedFeedbackImage,
 } from "@hrm/meeting-domain";
@@ -243,10 +244,11 @@ async function requireMeetingFeedbackToken(token: string) {
 async function feedbackMutation(req: NextRequest) {
   const contentType = req.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().startsWith("multipart/form-data")) {
+    const body = (await req.json()) as Record<string, unknown>;
     return {
-      body: await req.json(),
-      images: [] as PreparedFeedbackImage[],
-      removeImageIds: [] as string[],
+      body,
+      images: parseRemoteFeedbackImages(body.images),
+      removeImageIds: z.array(z.string().uuid()).parse(body.removeImageIds ?? []),
     };
   }
 
@@ -309,7 +311,7 @@ async function persistFeedbackImages(
         id,
         image.mimeType,
       );
-      const storedPath = await writeFeedbackImageFile(storagePath, image.data);
+      const storedPath = image.url ?? (await writeFeedbackImageFile(storagePath, image.data));
       createdPaths.push(storedPath);
       await client.query(
         `insert into customer_feedback_images(

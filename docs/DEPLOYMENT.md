@@ -73,6 +73,9 @@ openssl rand -base64 32
 | `DIRECT_DATABASE_URL` | แนะนำ (Migration) | Startup Auto-Migrate / CLI | Supabase Session Pooler (`aws-0-<region>.pooler.supabase.com:5432/postgres`) สำหรับรัน `drizzle/` Migration (รองรับ IPv4 บน Supabase Free ไม่ต้องใช้ `db.*.supabase.co`) |
 | `AUTO_MIGRATE_ON_BOOT` | ไม่บังคับ | Runtime (Vercel Serverless) | ปล่อยค่าเริ่มต้น (`false` บน Vercel เพื่อเลี่ยง Cold Start ช้า/แย่ง Pooler) — migration รันแบบ release step ด้วย `npm run db:migrate` เท่านั้น |
 | `TEST_DATABASE_URL` | เฉพาะ Test | Local / CI Test | ฐานข้อมูลแยกสำหรับการทดสอบ **ห้ามชี้ไปที่ Production** |
+| `SUPABASE_URL` | จำเป็น (Direct Upload) | Runtime (Server) | URL โปรเจกต์ Supabase สำหรับสร้าง signed upload URL (อัปโหลดไฟล์ใหญ่ตรงไป Storage ข้ามขีด จำกัด body 4.5 MB) |
+| `SUPABASE_SERVICE_ROLE_KEY` | จำเป็น (Direct Upload) | Runtime (Server) | Service-role key — ใช้เฉพาะฝั่งเซิร์ฟเวอร์ ห้ามออกฝั่ง client เด็ดขาด |
+| `SUPABASE_UPLOAD_BUCKET` | ไม่บังคับ | Runtime (Server) | ชื่อ bucket เก็บไฟล์ชั่วคราวสำหรับ direct upload (ค่าเริ่มต้น `hrm-uploads` — ต้องสร้าง bucket นี้ใน Supabase Dashboard และเปิด CORS PUT จาก origin ของแอป) |
 | `JWT_SECRET` | จำเป็น | Runtime (Server) | คีย์ลับสำหรับ JWT Session และ Upload Token |
 | `ADMIN_PASSWORD` | แนะนำ (Security) | Runtime (Server) | รหัสผ่านของบัญชีผู้ดูแลระบบกลาง (`admin`) — หากไม่ตั้งค่า ระบบจะใช้ค่าเริ่มต้น `admin` |
 | `ADMIN_USERNAME` | ไม่บังคับ | Runtime (Server) | ชื่อผู้ใช้ของบัญชีผู้ดูแลระบบกลาง (ค่าเริ่มต้น `admin`) |

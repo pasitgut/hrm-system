@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { api, apiFormData, ApiRequestError, fetcher } from "./client";
 import { optimizeImageFile } from "@/lib/client/optimize-image";
+import { uploadImage } from "@/lib/client/upload-image";
 import {
   feedbackValidationFieldLabels,
   validateFeedbackSubmission,
@@ -1525,27 +1526,53 @@ export function FeedbackDashboard({
       cost: Number(values.get("cost") ?? 0),
     };
     try {
-      const payload = new FormData();
-      for (const [key, value] of Object.entries(body))
-        payload.set(key, value === null ? "" : String(value));
-      // Serverless (Vercel) request bodies cap at 4.5 MB platform-wide, and
-      // this form can carry up to 5 images — compress each to <=800 KB on
-      // the client first so the multipart body always fits (fallback: raw).
-      for (const image of images) {
-        const optimized = await optimizeImageFile(image, {
-          maxBytes: 800 * 1024,
-          maxDimension: 1920,
-        }).catch(() => image);
-        payload.append("images", optimized, optimized.name);
-      }
-      for (const imageId of removeImageIds) payload.append("removeImageIds", imageId);
       const mutationUrl = (editing ? "/api/meeting/app/feedback/" + editing.id : "/api/meeting/app/feedback")
         + (isInternal ? "?scope=internal" : "");
-      await apiFormData(
-        mutationUrl,
-        payload,
-        editing ? "PATCH" : "POST",
-      );
+      // Preferred path (serverless-safe at any size): upload each image
+      // straight to Cloudinary via the signed-upload flow, then submit JSON
+      // referencing the URLs — binaries never pass through the serverless
+      // request body (4.5 MB platform cap). Any failure falls back to the
+      // multipart path with aggressive client compression (<=800 KB/file).
+      let directImages: { url: string; fileName: string; mimeType: string; size: number }[] | null = null;
+      try {
+        directImages = [];
+        for (const image of images) {
+          const prepared = await optimizeImageFile(image).catch(() => image);
+          const url = await uploadImage(prepared, { scope: "feedback" });
+          directImages.push({
+            url,
+            fileName: prepared.name || image.name,
+            mimeType: prepared.type || image.type,
+            size: prepared.size,
+          });
+        }
+      } catch {
+        directImages = null;
+      }
+      if (directImages) {
+        await api(
+          mutationUrl,
+          { ...body, images: directImages, removeImageIds },
+          editing ? "PATCH" : "POST",
+        );
+      } else {
+        const payload = new FormData();
+        for (const [key, value] of Object.entries(body))
+          payload.set(key, value === null ? "" : String(value));
+        for (const image of images) {
+          const optimized = await optimizeImageFile(image, {
+            maxBytes: 800 * 1024,
+            maxDimension: 1920,
+          }).catch(() => image);
+          payload.append("images", optimized, optimized.name);
+        }
+        for (const imageId of removeImageIds) payload.append("removeImageIds", imageId);
+        await apiFormData(
+          mutationUrl,
+          payload,
+          editing ? "PATCH" : "POST",
+        );
+      }
       const targetMonth = receivedDate.slice(0, 7);
       const savedOutsidePeriod = period.endsWith("-all")
         ? targetMonth.slice(0, 4) !== period.slice(0, 4)

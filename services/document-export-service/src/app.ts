@@ -6,10 +6,14 @@ import { z } from "zod";
 import { configurePdfMake, createPdfMakeBuffer } from "./pdfmake";
 import { renderMeetingReportPdf, type MeetingExportPayload } from "./renderers/meeting-pdf";
 import { renderMeetingReportXlsx } from "./renderers/meeting-xlsx";
+import { registerSalaryRoutes } from "./salary-routes";
 
 export type CreateDocumentExportAppOptions = {
   internalSecret?: () => string | undefined;
   disableRequestLogs?: boolean;
+  coreApiUrl?: () => string | undefined;
+  jwtSecret?: () => string | undefined;
+  storageDirect?: import("@hrm/storage-direct").StorageDirectConfig;
 };
 
 const MeetingReportRequestSchema = z.object({
@@ -87,6 +91,8 @@ export function createDocumentExportApp(options: CreateDocumentExportAppOptions 
       timestamp: new Date().toISOString(),
     };
   });
+
+  registerSalaryRoutes(app, options);
 
   app.group("/v1/render", (group) =>
     group

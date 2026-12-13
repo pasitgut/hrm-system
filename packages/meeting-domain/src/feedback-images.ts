@@ -11,7 +11,73 @@ export type PreparedFeedbackImage = {
   mimeType: (typeof FEEDBACK_IMAGE_MIME_TYPES)[number];
   size: number;
   data: Uint8Array;
+  // Direct-to-Cloudinary uploads: when set, the image binary lives at this
+  // URL already and the server must store it verbatim instead of writing
+  // `data` through the storage layer (bypasses serverless body limits).
+  url?: string;
 };
+
+const MIME_BY_EXTENSION: Record<string, (typeof FEEDBACK_IMAGE_MIME_TYPES)[number]> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  avif: "image/avif",
+};
+
+// Validates a client-supplied direct-upload URL. Only Cloudinary delivery
+// URLs are accepted, so genus of origin is constrained to our own media
+// account paths; mime/size still come from the verified signature flow.
+export function remoteFeedbackImage(
+  value: unknown,
+): PreparedFeedbackImage {
+  if (!value || typeof value !== "object") {
+    throw new FeedbackImageError("ข้อมูลรูปภาพไม่ถูกต้อง");
+  }
+  const candidate = value as Record<string, unknown>;
+  const url = typeof candidate.url === "string" ? candidate.url : "";
+  const fileName = typeof candidate.fileName === "string" ? candidate.fileName : "";
+  const mimeType = typeof candidate.mimeType === "string" ? candidate.mimeType : "";
+  const size = typeof candidate.size === "number" ? candidate.size : 0;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new FeedbackImageError("URL รูปภาพไม่ถูกต้อง");
+  }
+  if (
+    parsed.protocol !== "https:"
+    || !/(^|\.)res\.cloudinary\.com$/i.test(parsed.hostname)
+  ) {
+    throw new FeedbackImageError("URL รูปภาพต้องมาจาก Cloudinary เท่านั้น");
+  }
+  const extension = parsed.pathname.split(".").pop()?.toLowerCase() ?? "";
+  const expectedMime = MIME_BY_EXTENSION[extension];
+  if (!expectedMime || mimeType !== expectedMime) {
+    throw new FeedbackImageError("ชนิดไฟล์รูปภาพไม่รองรับ");
+  }
+  if (!Number.isFinite(size) || size <= 0 || size > MAX_FEEDBACK_IMAGE_SIZE) {
+    throw new FeedbackImageError(`รูปภาพมีขนาดเกิน ${Math.round(MAX_FEEDBACK_IMAGE_SIZE / (1024 * 1024))} MB`);
+  }
+  return {
+    fileName: fileName.replace(/[<>"']/g, "_").slice(0, 180) || "image",
+    mimeType: expectedMime,
+    size,
+    data: new Uint8Array(0),
+    url,
+  };
+}
+
+export function parseRemoteFeedbackImages(value: unknown): PreparedFeedbackImage[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new FeedbackImageError("ข้อมูลรูปภาพไม่ถูกต้อง");
+  if (value.length > MAX_FEEDBACK_IMAGES) {
+    throw new FeedbackImageError(`แนบรูปภาพได้ไม่เกิน ${MAX_FEEDBACK_IMAGES} รูป`);
+  }
+  return value.map((item) => remoteFeedbackImage(item));
+}
 
 function detectImageMime(
   data: Uint8Array,

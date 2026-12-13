@@ -22,6 +22,15 @@ import {
   SheetMigrationError,
 } from "@/lib/migration/appsheet";
 import { replaceDatabaseFromSheetMigration } from "@/lib/migration/import-db";
+import {
+  deleteStorageObject,
+  downloadStorageObject,
+  isStorageDirectConfigured,
+} from "@hrm/storage-direct";
+
+// Direct-to-storage uploads bypass the 4.5 MB serverless body ceiling;
+// the server downloads the object itself and enforces this larger cap.
+const DIRECT_UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,40 +45,84 @@ export const POST = withApiAuth(async (request: NextRequest) => {
     return jsonError(403, "Forbidden");
   }
 
-  const contentLength = Number(request.headers.get("content-length") ?? 0);
-  if (Number.isFinite(contentLength) && contentLength > MAX_MIGRATION_FILE_BYTES) {
-    return jsonError(413, "ไฟล์ต้องมีขนาดไม่เกิน 4 MB กรุณาแบ่งไฟล์หรือส่งออกข้อมูลเป็นไฟล์ย่อย (ข้อจำกัดแพลตฟอร์มเซิร์ฟเวอร์)");
-  }
+  // Unified acquisition: multipart (<=4 MB, legacy/UI fallback) or JSON
+  // {storagePath, fileName, mode, confirmReplace, sections} referencing an
+  // object the browser uploaded directly via a signed URL (no body ceiling).
+  const contentType = request.headers.get("content-type") ?? "";
+  let fileName = "";
+  let buffer: Buffer;
+  let maxBytes = MAX_MIGRATION_FILE_BYTES;
+  let mode: string;
+  let confirmReplace: boolean;
+  let rawSections: string[];
 
-  let form: FormData;
-  try {
-    form = await request.formData();
-  } catch {
-    return jsonError(400, "กรุณาส่งข้อมูลแบบ multipart/form-data พร้อมไฟล์ .xlsx");
+  if (contentType.includes("application/json")) {
+    if (!isStorageDirectConfigured()) {
+      return jsonError(503, "ยังไม่ได้ตั้งค่า Direct Upload Storage บนเซิร์ฟเวอร์");
+    }
+    let body: { storagePath?: unknown; fileName?: unknown; mode?: unknown; confirmReplace?: unknown; sections?: unknown };
+    try {
+      body = (await request.json()) as typeof body;
+    } catch {
+      return jsonError(400, "รูปแบบข้อมูล JSON ไม่ถูกต้อง");
+    }
+    const storagePath = typeof body.storagePath === "string" ? body.storagePath : "";
+    fileName = typeof body.fileName === "string" && body.fileName
+      ? body.fileName
+      : storagePath.split("/").pop() ?? "";
+    if (!storagePath) return jsonError(400, "กรุณาระบุไฟล์ที่อัปโหลด storagePath");
+    if (!fileName.toLowerCase().endsWith(".xlsx")) {
+      return jsonError(400, "รองรับเฉพาะไฟล์ .xlsx ที่ส่งออกจาก Google Sheet เท่านั้น");
+    }
+    try {
+      buffer = await downloadStorageObject(storagePath);
+    } finally {
+      await deleteStorageObject(storagePath).catch(() => undefined);
+    }
+    if (buffer.byteLength <= 0) return jsonError(400, "ไฟล์ว่างเปล่า กรุณาเลือกไฟล์ใหม่");
+    if (buffer.byteLength > DIRECT_UPLOAD_MAX_BYTES) {
+      return jsonError(413, "ไฟล์ต้องมีขนาดไม่เกิน 50 MB");
+    }
+    maxBytes = DIRECT_UPLOAD_MAX_BYTES;
+    mode = body.mode === "import" ? "import" : "preview";
+    confirmReplace = body.confirmReplace === true;
+    rawSections = Array.isArray(body.sections)
+      ? body.sections.filter((value): value is string => typeof value === "string")
+      : [];
+  } else {
+    const contentLength = Number(request.headers.get("content-length") ?? 0);
+    if (Number.isFinite(contentLength) && contentLength > MAX_MIGRATION_FILE_BYTES) {
+      return jsonError(413, "ไฟล์ต้องมีขนาดไม่เกิน 4 MB กรุณาแบ่งไฟล์หรือส่งออกข้อมูลเป็นไฟล์ย่อย (ข้อจำกัดแพลตฟอร์มเซิร์ฟเวอร์)");
+    }
+    let form: FormData;
+    try {
+      form = await request.formData();
+    } catch {
+      return jsonError(400, "กรุณาส่งข้อมูลแบบ multipart/form-data พร้อมไฟล์ .xlsx");
+    }
+    const file = form.get("file");
+    if (!(file instanceof File)) {
+      return jsonError(400, "กรุณาเลือกไฟล์ Excel (.xlsx) ที่ต้องการนำเข้า");
+    }
+    if (!file.name.toLowerCase().endsWith(".xlsx")) {
+      return jsonError(400, "รองรับเฉพาะไฟล์ .xlsx ที่ส่งออกจาก Google Sheet เท่านั้น");
+    }
+    if (file.size <= 0) {
+      return jsonError(400, "ไฟล์ว่างเปล่า กรุณาเลือกไฟล์ใหม่");
+    }
+    if (file.size > MAX_MIGRATION_FILE_BYTES) {
+      return jsonError(413, "ไฟล์ต้องมีขนาดไม่เกิน 4 MB กรุณาแบ่งไฟล์หรือส่งออกข้อมูลเป็นไฟล์ย่อย (ข้อจำกัดแพลตฟอร์มเซิร์ฟเวอร์)");
+    }
+    fileName = file.name;
+    buffer = Buffer.from(await file.arrayBuffer());
+    mode = form.get("mode") === "import" ? "import" : "preview";
+    confirmReplace = form.get("confirmReplace") === "true";
+    rawSections = form.getAll("sections").filter((value): value is string => typeof value === "string");
   }
-
-  const file = form.get("file");
-  if (!(file instanceof File)) {
-    return jsonError(400, "กรุณาเลือกไฟล์ Excel (.xlsx) ที่ต้องการนำเข้า");
-  }
-  if (!file.name.toLowerCase().endsWith(".xlsx")) {
-    return jsonError(400, "รองรับเฉพาะไฟล์ .xlsx ที่ส่งออกจาก Google Sheet เท่านั้น");
-  }
-  if (file.size <= 0) {
-    return jsonError(400, "ไฟล์ว่างเปล่า กรุณาเลือกไฟล์ใหม่");
-  }
-  if (file.size > MAX_MIGRATION_FILE_BYTES) {
-    return jsonError(413, "ไฟล์ต้องมีขนาดไม่เกิน 4 MB กรุณาแบ่งไฟล์หรือส่งออกข้อมูลเป็นไฟล์ย่อย (ข้อจำกัดแพลตฟอร์มเซิร์ฟเวอร์)");
-  }
-
-  const mode = form.get("mode") === "import" ? "import" : "preview";
-  const confirmReplace = form.get("confirmReplace") === "true";
 
   if (mode === "import" && !confirmReplace) {
     return jsonError(400, "กรุณายืนยันข้อมูลส่วนที่เลือกก่อนนำเข้า");
   }
-
-  const rawSections = form.getAll("sections");
   const { sections: selectedSections, invalid: invalidSections } = parseMigrationSections(rawSections);
   if (invalidSections.length > 0) {
     return jsonError(400, "ส่วนข้อมูลที่เลือกไม่ถูกต้อง");
@@ -100,8 +153,7 @@ export const POST = withApiAuth(async (request: NextRequest) => {
       isFormer: row.deletedAt !== null,
     }] : []));
 
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const parsed = await parseAppSheetWorkbook(buffer, { existingEmployees });
+    const parsed = await parseAppSheetWorkbook(buffer, { existingEmployees, maxBytes });
     const availableSections = MIGRATION_SECTIONS.filter((section) =>
       parsed.sheetsFound.includes(SHEET_BY_SECTION[section]),
     );
@@ -126,7 +178,7 @@ export const POST = withApiAuth(async (request: NextRequest) => {
       return NextResponse.json(
         {
           mode: "preview",
-          fileName: file.name,
+          fileName,
           sheetsFound: parsed.sheetsFound,
           sheetsMissing: parsed.sheetsMissing,
           availableSections,
@@ -165,7 +217,7 @@ export const POST = withApiAuth(async (request: NextRequest) => {
     return NextResponse.json(
       {
         mode: "import",
-        fileName: file.name,
+        fileName,
         sheetsFound: parsed.sheetsFound,
         sheetsMissing: parsed.sheetsMissing,
         selectedSections,

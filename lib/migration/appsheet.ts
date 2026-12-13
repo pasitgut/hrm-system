@@ -1745,6 +1745,9 @@ export type ExistingEmployeeRef = {
 
 export type ParseWorkbookOptions = {
   existingEmployees?: ExistingEmployeeRef[];
+  // Direct-to-storage uploads bypass the HTTP body limit, so the server
+  // passes a higher ceiling after downloading the object itself.
+  maxBytes?: number;
 };
 
 export async function parseAppSheetWorkbook(
@@ -1754,8 +1757,14 @@ export async function parseAppSheetWorkbook(
   if (!buffer || buffer.byteLength === 0) {
     throw new SheetMigrationError("ไฟล์ว่างเปล่า กรุณาเลือกไฟล์ .xlsx ใหม่", 400);
   }
-  if (buffer.byteLength > MAX_MIGRATION_FILE_BYTES) {
-    throw new SheetMigrationError("ไฟล์ต้องมีขนาดไม่เกิน 4 MB กรุณาแบ่งไฟล์หรือส่งออกข้อมูลเป็นไฟล์ย่อย (ข้อจำกัดแพลตฟอร์มเซิร์ฟเวอร์)", 413);
+  const maxBytes = options.maxBytes ?? MAX_MIGRATION_FILE_BYTES;
+  if (buffer.byteLength > maxBytes) {
+    throw new SheetMigrationError(
+      maxBytes === MAX_MIGRATION_FILE_BYTES
+        ? "ไฟล์ต้องมีขนาดไม่เกิน 4 MB กรุณาแบ่งไฟล์หรือส่งออกข้อมูลเป็นไฟล์ย่อย (ข้อจำกัดแพลตฟอร์มเซิร์ฟเวอร์)"
+        : `ไฟล์ต้องมีขนาดไม่เกิน ${Math.round(maxBytes / (1024 * 1024))} MB`,
+      413,
+    );
   }
 
   const workbook = new ExcelJS.Workbook();

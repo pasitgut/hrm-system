@@ -24,6 +24,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const VERCEL_SERVERLESS_WARNING_BYTES = 4 * 1024 * 1024;
+const DIRECT_UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
 
 const SECTION_META = {
   employees: {
@@ -87,7 +88,42 @@ function formatBytes(bytes) {
   return `${(bytes / 1024 ** unit).toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
 }
 
+async function uploadViaDirect(file) {
+  const urlResponse = await fetch("/api/migration/upload-url", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fileName: file.name }),
+  });
+  const urlPayload = await urlResponse.json().catch(() => ({}));
+  if (!urlResponse.ok) {
+    throw new Error(
+      urlPayload.code === "STORAGE_DIRECT_UNCONFIGURED"
+        ? "ยังไม่ได้ตั้งค่า Direct Upload บนเซิร์ฟเวอร์ — ไฟล์ที่เกิน 4 MB อัปโหลดตรงไม่ได้ กรุณาแบ่งไฟล์ให้เล็กลง"
+        : urlPayload.error || "เตรียมอัปโหลดไฟล์ไม่สำเร็จ",
+    );
+  }
+  const putResponse = await fetch(urlPayload.signedUrl, {
+    method: "PUT",
+    body: file,
+    headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+  });
+  if (!putResponse.ok) throw new Error("อัปโหลดไฟล์ตรงไม่สำเร็จ");
+  return urlPayload.path;
+}
+
 async function postMigration(file, mode, { confirmReplace = false, sections = [] } = {}) {
+  // Files over the 4 MB serverless body ceiling must go direct-to-storage;
+  // small files keep the proven multipart path.
+  if (file.size > MAX_MIGRATION_FILE_BYTES) {
+    const storagePath = await uploadViaDirect(file);
+    const response = await fetch("/api/migration/sheets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ storagePath, fileName: file.name, mode, confirmReplace, sections }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    return { ok: response.ok, status: response.status, payload };
+  }
   const formData = new FormData();
   formData.append("file", file);
   formData.append("mode", mode);
@@ -143,9 +179,9 @@ export default function DataMigrationModule() {
       setError("ไฟล์ว่างเปล่า กรุณาเลือกไฟล์ใหม่");
       return;
     }
-    if (file.size > MAX_MIGRATION_FILE_BYTES) {
+    if (file.size > DIRECT_UPLOAD_MAX_BYTES) {
       setSelectedFile(null);
-      setError("ไฟล์ต้องมีขนาดไม่เกิน 4 MB กรุณาแบ่งไฟล์หรือส่งออกข้อมูลเป็นไฟล์ย่อย");
+      setError("ไฟล์ต้องมีขนาดไม่เกิน 50 MB");
       return;
     }
 
@@ -318,7 +354,7 @@ export default function DataMigrationModule() {
                   <span className="font-normal text-muted-foreground">({formatBytes(selectedFile.size)})</span>
                 </p>
               ) : (
-                <p className="text-muted-foreground">คลิกเพื่อเลือกไฟล์ Google Sheet (.xlsx) ขนาดไม่เกิน 4 MB</p>
+                <p className="text-muted-foreground">คลิกเพื่อเลือกไฟล์ Google Sheet (.xlsx) ขนาดไม่เกิน 50 MB (ไฟล์เกิน 4 MB จะอัปโหลดตรงไปยัง Storage)</p>
               )}
             </div>
             <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium text-foreground">

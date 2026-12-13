@@ -13,6 +13,7 @@ import {
 import { MAX_FEEDBACK_IMAGES } from "@/lib/meeting/feedback-image-config";
 import {
   FeedbackImageError,
+  parseRemoteFeedbackImages,
   prepareFeedbackImages,
   type PreparedFeedbackImage,
 } from "@/lib/meeting/feedback-images";
@@ -242,10 +243,11 @@ async function requireMeetingFeedbackToken(token: string) {
 async function feedbackMutation(req: NextRequest) {
   const contentType = req.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().startsWith("multipart/form-data")) {
+    const body = (await req.json()) as Record<string, unknown>;
     return {
-      body: await req.json(),
-      images: [] as PreparedFeedbackImage[],
-      removeImageIds: [] as string[],
+      body,
+      images: parseRemoteFeedbackImages(body.images),
+      removeImageIds: z.array(z.string().uuid()).parse(body.removeImageIds ?? []),
     };
   }
 
@@ -308,8 +310,9 @@ async function persistFeedbackImages(
         id,
         image.mimeType,
       );
-      await writeFeedbackImageFile(storagePath, image.data);
-      createdPaths.push(storagePath);
+      const storedPath = image.url ?? storagePath;
+      if (!image.url) await writeFeedbackImageFile(storagePath, image.data);
+      createdPaths.push(storedPath);
       await client.query(
         `insert into customer_feedback_images(
            id,feedback_id,file_name,mime_type,size,storage_path
@@ -320,7 +323,7 @@ async function persistFeedbackImages(
           image.fileName,
           image.mimeType,
           image.size,
-          storagePath,
+          storedPath,
         ],
       );
     }
