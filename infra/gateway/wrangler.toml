@@ -1,0 +1,20 @@
+name = "hrm-api-gateway"
+main = "src/index.ts"
+compatibility_date = "2025-06-01"
+
+[vars]
+# Local dev default — override in Cloudflare Dashboard / wrangler secrets for production.
+WEB_ORIGIN = "http://127.0.0.1:3000"
+CORE_API_ORIGIN = ""
+CHECKER_ORIGIN = ""
+STORAGE_ORIGIN = ""
+EXPORT_ORIGIN = ""
+MEETING_ORIGIN = ""
+LINE_BOT_ORIGIN = ""
+
+# Enable in Phase 5 once line-bot-service and hrm-core-api are deployed:
+# [triggers]
+# crons = [
+#   "*/5 * * * *", # LINE & Google Calendar outbox retry
+#   "0 1 * * *"    # Daily Supabase keep-alive ping (08:00 ICT)
+# ]

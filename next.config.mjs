@@ -8,6 +8,8 @@ const allowedOrigins = [tunnelHost, "hrmdemo.pasitgut.com", "*.pasitgut.com", "*
 /** @type {(phase: string) => import('next').NextConfig} */
 const nextConfig = (phase) => ({
   ...(phase === PHASE_DEVELOPMENT_SERVER ? { allowedDevOrigins: allowedOrigins } : {}),
+  transpilePackages: ["@hrm/auth", "@hrm/contracts", "@hrm/logger", "@hrm/service-clients"],
+  serverExternalPackages: ["exceljs", "playwright-core"],
   experimental: {
     serverActions: {
       allowedOrigins,

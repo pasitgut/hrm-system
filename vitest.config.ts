@@ -13,7 +13,7 @@ export default defineConfig({
     environment: "node",
     globals: true,
     setupFiles: ["./tests/setup/env.ts", "./tests/setup/dom.ts"],
-    exclude: ["**/node_modules/**", "**/.next/**", "**/drizzle/**"],
+    exclude: ["**/node_modules/**", "**/.next/**", "**/drizzle/**", "packages/**", "services/**", "infra/**"],
     // Multiple test files call resetDb()/seedReferenceData() against the
     // same shared TEST_DATABASE_URL; running files in parallel races
     // TRUNCATE/INSERT across workers (duplicate-key and missing-row

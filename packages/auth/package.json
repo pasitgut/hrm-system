@@ -1,0 +1,29 @@
+{
+  "name": "@hrm/auth",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./permissions": "./src/permissions.ts",
+    "./roles": "./src/roles.ts",
+    "./page-access": "./src/page-access.ts",
+    "./jwt": "./src/jwt.ts",
+    "./elysia": "./src/elysia.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "jose": "^6.2.12"
+  },
+  "peerDependencies": {
+    "elysia": "^1.2.0"
+  },
+  "peerDependenciesMeta": {
+    "elysia": {
+      "optional": true
+    }
+  }
+}

@@ -38,6 +38,9 @@
   ],
   "exclude": [
     "node_modules",
-    "tracking-migration/**"
+    "tracking-migration/**",
+    "packages/**",
+    "services/**",
+    "infra/**"
   ]
 }
