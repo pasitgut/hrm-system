@@ -2,15 +2,15 @@ import { randomBytes } from "node:crypto";
 import { and, eq, isNull, sql, asc, or } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/client";
-import { employees, users, leaveTypes, lineBotStates, lineWebhookEvents, lineCalendarEvents } from "../db/schema";
+import { employees, users, leaveTypes, lineBotStates, lineWebhookEvents, lineCalendarEvents } from "@hrm/db-schema";
 import { hasPermission } from "@hrm/auth";
 import { ServiceClientError } from "@hrm/service-clients";
-import { createLeave, decideLeave, cancelLeave } from "../leave/commands";
-import { parseLeaveInput } from "../leave/parse";
-import { enqueue, getCoreClient, type Transaction } from "./outbox";
+import { createLeave, decideLeave, cancelLeave } from "@hrm/leave-domain";
+import { parseLeaveInput } from "@hrm/leave-domain";
+import { enqueue, enqueueLeaveChangeForBot, getCoreClient, type Transaction } from "./outbox";
 import type { LineEvent } from "./webhook";
 import { registerUserByEmpCode } from "./registration";
-import { getLeaveTypeFlex, getDateTimePickerFlex, getLeaveConfirmationFlex, buildUserLeaveSuccessFlex, getEventDateTimeFlex, createEventCard, formatDateTime } from "./messages";
+import { getLeaveTypeFlex, getDateTimePickerFlex, getLeaveConfirmationFlex, buildUserLeaveSuccessFlex, getEventDateTimeFlex, createEventCard, formatDateTime } from "@hrm/line-domain";
 
 const text = (value: string) => ({ type: "text", text: value.slice(0, 4900) });
 async function actorFor(tx: Transaction, uid: string) {
@@ -75,7 +75,7 @@ async function createLeaveViaCore(tx: Transaction, actor: BotActor, uid: string,
       return { error: error instanceof ServiceClientError ? error.message : "ไม่สามารถสร้างใบลาได้", status: 409 as const };
     }
   }
-  return createLeave(tx, asCommandActor(actor), input, "Line");
+  return createLeave(tx, asCommandActor(actor), input, "Line", enqueueLeaveChangeForBot);
 }
 
 async function decideOrCancelViaCore(tx: Transaction, actor: BotActor, uid: string, action: string, id: string, version: string, webhookEventId: string) {
@@ -97,8 +97,8 @@ async function decideOrCancelViaCore(tx: Transaction, actor: BotActor, uid: stri
     }
   }
   return action === "cancel_leave_by_user"
-    ? cancelLeave(tx, asCommandActor(actor), id)
-    : decideLeave(tx, asCommandActor(actor), id, action === "approve_leave" ? "approved" : "rejected", null, version);
+    ? cancelLeave(tx, asCommandActor(actor), id, enqueueLeaveChangeForBot)
+    : decideLeave(tx, asCommandActor(actor), id, action === "approve_leave" ? "approved" : "rejected", null, version, enqueueLeaveChangeForBot);
 }
 async function processEvent(tx: Transaction, event: LineEvent) {
   const uid = event.source.userId!;

@@ -1,5 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { employees, users } from "../db/schema";
+import { employees, users } from "@hrm/db-schema";
 import type { Transaction } from "./outbox";
 
 // Port of helpers.gs registerUserByEmpCode; keep employee codes as strings.

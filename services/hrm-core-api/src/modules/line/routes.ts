@@ -8,10 +8,10 @@ import { Elysia } from "elysia";
 import { createInternalAuthPlugin } from "@hrm/auth/elysia";
 import { eq } from "drizzle-orm";
 import { db as defaultDb } from "../../db/client";
-import { lineBotCommandKeys } from "../../db/schema";
+import { lineBotCommandKeys } from "@hrm/db-schema";
 import type { AuthDb } from "../auth/service";
-import { cancelLeave, createLeave, decideLeave, type CommandResult } from "../leave/commands";
-import { parseLeaveInput } from "../leave/parse";
+import { cancelLeave, createLeave, decideLeave, type CommandResult } from "@hrm/leave-domain";
+import { parseLeaveInput } from "@hrm/leave-domain";
 import {
   findLineActor,
   findLineRecipient,

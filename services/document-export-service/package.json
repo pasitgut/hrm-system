@@ -15,7 +15,9 @@
     "elysia": "^1.3.0",
     "exceljs": "^4.4.0",
     "pdfmake": "^0.3.13",
-    "zod": "^4.6.5"
+    "zod": "^4.6.5",
+    "@hrm/salary-domain": "workspace:*",
+    "@hrm/storage-direct": "workspace:*"
   },
   "overrides": {
     "unzipper": "^0.12.5"

@@ -10,9 +10,9 @@ import {
   leaveRequests,
   leaveTypes,
   users,
-} from "../../db/schema";
-import { entitledQuotaDays } from "../leave/quota";
-import { leaveDaySpan } from "../leave/parse";
+} from "@hrm/db-schema";
+import { entitledQuotaDays } from "@hrm/leave-domain";
+import { leaveDaySpan } from "@hrm/leave-domain";
 
 // --- registration (port of lib/line/registration.ts) ---
 export async function registerUserByEmpCode(

@@ -10,7 +10,7 @@ import {
   type SessionPayload,
 } from "@hrm/auth";
 import { db as defaultDb } from "../../db/client";
-import { departments, employees, positions, users } from "../../db/schema";
+import { departments, employees, positions, users } from "@hrm/db-schema";
 import {
   getAdminConfig,
   getSystemAdminPermissions,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { createHrmCoreApp } from "../src/app";
-import { employees, leaveTypes } from "../src/db/schema";
+import { employees, leaveTypes } from "@hrm/db-schema";
 
 const INTERNAL_SECRET = "core-line-test-internal-secret";
 

@@ -1,0 +1,18 @@
+{
+  "name": "@hrm/leave-domain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hrm/auth": "workspace:*",
+    "@hrm/db-schema": "workspace:*",
+    "drizzle-orm": "^0.45.3",
+    "@hrm/line-domain": "workspace:*"
+  }
+}

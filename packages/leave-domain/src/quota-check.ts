@@ -1,11 +1,13 @@
-// Copied from app/api/leave/_quota.ts (Phase 5 P5-03) with core-api schema.
+// Single implementation of leave quota enforcement (packages migration):
+// used by monolith commands, hrm-core-api and line-bot-service.
 import { and, eq, gte, inArray, lte, ne } from "drizzle-orm";
-import type { db } from "../../db/client";
-import { leaveRequests, leaveTypes } from "../../db/schema";
+import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import { leaveRequests, leaveTypes } from "@hrm/db-schema";
+import type * as schema from "@hrm/db-schema";
 import { entitledQuotaDays } from "./quota";
 import { leaveDaySpan, leaveQuotaExceededMessage } from "./parse";
 
-type LeaveTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type LeaveTransaction = Parameters<Parameters<PostgresJsDatabase<typeof schema>["transaction"]>[0]>[0];
 
 export type QuotaCheckFailure = { error: string; status: 400 | 409 };
 

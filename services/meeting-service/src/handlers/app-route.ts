@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { randomBytes, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
-import { isEvaluationExemptPosition } from "../meeting/domain";
+import { isEvaluationExemptPosition } from "@hrm/meeting-domain";
 import {
   findActiveHrmEmployeesByIds,
   listHrmEmployeesForMeeting,
@@ -10,12 +10,12 @@ import {
   withMeetingTransaction,
   type QueryExecutor,
 } from "../meeting/db";
-import { MAX_FEEDBACK_IMAGES } from "../meeting/feedback-image-config";
+import { MAX_FEEDBACK_IMAGES } from "@hrm/meeting-domain";
 import {
   FeedbackImageError,
   prepareFeedbackImages,
   type PreparedFeedbackImage,
-} from "../meeting/feedback-images";
+} from "@hrm/meeting-domain";
 import {
   deleteFeedbackImageFiles,
   feedbackImageStoragePath,
@@ -23,7 +23,7 @@ import {
   resolveFeedbackImagePath,
   writeFeedbackImageFile,
 } from "../meeting/feedback-image-storage";
-import { feedbackPeriodRange } from "../meeting/feedback-period";
+import { feedbackPeriodRange } from "@hrm/meeting-domain";
 import {
   ApiError,
   failed,

@@ -2,8 +2,8 @@ import { describe, expect, it } from "bun:test";
 import bcrypt from "bcryptjs";
 import { extractCookieValue } from "@hrm/auth";
 import { createHrmCoreApp } from "../src/app";
-import { users } from "../src/db/schema";
-import { employees } from "../src/db/schema";
+import { users } from "@hrm/db-schema";
+import { employees } from "@hrm/db-schema";
 
 const JWT_SECRET = "core-api-test-jwt-secret-32-bytes-minimum";
 const INTERNAL_SECRET = "core-api-test-internal-secret";

@@ -23,7 +23,7 @@ import { createCoreApiClient } from "@hrm/service-clients";
 import { isSystemAdminSession, SYSTEM_ADMIN_DISPLAY_NAME } from "../auth/admin";
 import { postgresErrorCode } from "../db/errors";
 import { meetingDb } from "./db";
-import type { MeetingUser } from "./types";
+import type { MeetingUser } from "@hrm/meeting-domain";
 
 export class ApiError extends Error {
   constructor(

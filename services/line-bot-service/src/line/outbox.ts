@@ -3,15 +3,19 @@
 // ports lib/line/outbox.ts enqueueLeaveChange's message/job construction to
 // consume the structured leave-changed event from hrm-core-api instead of
 // querying core tables inside a transaction.
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { hasPermission } from "@hrm/auth";
 import { createCoreApiClient } from "@hrm/service-clients";
+import { employees, leaveRequests, leaveTypes, users } from "@hrm/db-schema";
+import { getLeaveStatistics } from "@hrm/leave-domain";
 import { db } from "../db/client";
-import { lineCalendarEvents, lineIntegrationJobs } from "../db/schema";
+import { lineCalendarEvents, lineIntegrationJobs } from "@hrm/db-schema";
 import {
   buildAdminLeaveRequestFlex,
   buildLeaveResultFlex,
   formatDateTime,
   type LeaveStatistics,
-} from "./messages";
+} from "@hrm/line-domain";
 
 export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -169,6 +173,88 @@ export async function enqueueLeaveChangedEvent(event: LeaveChangedEvent): Promis
     }
     return jobs.length;
   });
+}
+
+// Local-fallback leave-change enqueue (used only when HRM_CORE_API_URL is
+// unset): loads the leave row inside the bot tx, derives the same event the
+// core would send, and enqueues jobs via buildLeaveChangeJobs — one job
+// construction path for both modes.
+export async function enqueueLeaveChangeForBot(
+  tx: Transaction,
+  id: string,
+  action: string,
+  channel = "Line",
+): Promise<void> {
+  const [leave] = await tx
+    .select({
+      employeeId: leaveRequests.employeeId,
+      firstName: employees.firstName,
+      lastName: employees.lastName,
+      code: employees.code,
+      lineUid: employees.lineUid,
+      type: leaveTypes.name,
+      startOn: leaveRequests.startOn,
+      endOn: leaveRequests.endOn,
+      session: leaveRequests.session,
+      reason: leaveRequests.reason,
+      decidedBy: leaveRequests.decidedByEmployeeId,
+      decidedAt: leaveRequests.decidedAt,
+      revision: sql<string>`extract(epoch from ${leaveRequests.updatedAt})::text`,
+    })
+    .from(leaveRequests)
+    .innerJoin(employees, eq(employees.id, leaveRequests.employeeId))
+    .innerJoin(leaveTypes, eq(leaveRequests.leaveTypeCode, leaveTypes.code))
+    .where(eq(leaveRequests.id, id));
+  if (!leave) return;
+
+  const name = `${leave.firstName} ${leave.lastName}`.trim();
+  let statistics: LeaveStatistics | null = null;
+  let approverRecipients: LeaveChangedEvent["approverRecipients"] = [];
+  if (action === "pending" || action === "cancelled") {
+    const year = Number(formatDateTime(new Date()).slice(0, 4));
+    statistics = action === "pending"
+      ? await getLeaveStatistics(tx as never, leave.employeeId, year)
+      : null;
+    const approvers = await tx
+      .select({ employeeId: employees.id, lineUid: employees.lineUid, permissions: users.permissions })
+      .from(users)
+      .innerJoin(employees, eq(employees.id, users.employeeId))
+      .where(and(eq(users.isActive, true), isNull(employees.deletedAt)));
+    approverRecipients = approvers
+      .filter((approver) => approver.lineUid && hasPermission(approver.permissions, "leave.approve"))
+      .map((approver) => ({ employeeId: approver.employeeId, lineUid: approver.lineUid as string }));
+  }
+
+  let decider: LeaveChangedEvent["decider"] = null;
+  if (leave.decidedBy) {
+    const [row] = await tx
+      .select({ id: employees.id, firstName: employees.firstName, lastName: employees.lastName, lineUid: employees.lineUid })
+      .from(employees)
+      .where(eq(employees.id, leave.decidedBy));
+    if (row) decider = { id: row.id, name: `${row.firstName} ${row.lastName}`.trim(), lineUid: row.lineUid };
+  }
+
+  const jobs = await buildLeaveChangeJobs(tx, {
+    leaveRequestId: id,
+    status: action,
+    channel,
+    employee: { id: leave.employeeId, name, code: leave.code ?? null, lineUid: leave.lineUid },
+    leave: {
+      type: leave.type,
+      startOn: leave.startOn,
+      endOn: leave.endOn,
+      session: leave.session,
+      reason: leave.reason,
+      revision: leave.revision,
+      decidedAt: leave.decidedAt ? new Date(leave.decidedAt).toISOString() : null,
+    },
+    statistics,
+    approverRecipients,
+    decider,
+  });
+  for (const job of jobs) {
+    await enqueue(tx, job.operationKey, job.kind, job.payload);
+  }
 }
 
 // Shared core client (lazy, env-driven) for bot -> core internal calls.

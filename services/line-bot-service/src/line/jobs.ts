@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db/client";
-import { employees, users, lineIntegrationJobs, lineCalendarEvents, lineBotStates, lineLinkCodes } from "../db/schema";
+import { employees, users, lineIntegrationJobs, lineCalendarEvents, lineBotStates, lineLinkCodes } from "@hrm/db-schema";
 import { canViewOwnLeaveRequests, hasPermission } from "@hrm/auth";
-import { calendarEventId, calendarRequest, upsertCalendarEvent, ProviderError } from "./calendar";
+import { calendarEventId, calendarRequest, upsertCalendarEvent, ProviderError } from "@hrm/line-domain";
 import { enqueue, getCoreClient } from "./outbox";
-import { buildTextMessages } from "./messages";
+import { buildTextMessages } from "@hrm/line-domain";
 import { processPendingEvents } from "./bot";
 
 async function deliverLine(job: typeof lineIntegrationJobs.$inferSelect) {

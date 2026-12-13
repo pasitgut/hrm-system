@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import { createMediaStorageClient } from "@hrm/service-clients";
-import type { FeedbackImageMimeType } from "./feedback-image-config";
+import type { FeedbackImageMimeType } from "@hrm/meeting-domain";
 
 const extensionByMime: Record<FeedbackImageMimeType, string> = {
   "image/jpeg": "jpg",

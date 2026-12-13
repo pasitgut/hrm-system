@@ -8,7 +8,7 @@ import {
   grade,
   isEvaluationExemptPosition,
   statuses,
-} from "../meeting/domain";
+} from "@hrm/meeting-domain";
 import { reportHtml } from "../meeting/report";
 import {
   ApiError,
@@ -17,7 +17,7 @@ import {
   meetingManager,
   ownedMeeting,
 } from "../meeting/server";
-import type { MeetingData } from "../meeting/types";
+import type { MeetingData } from "@hrm/meeting-domain";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

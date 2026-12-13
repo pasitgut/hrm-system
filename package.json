@@ -15,7 +15,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "typecheck:packages": "tsc -p packages/contracts/tsconfig.json --noEmit && tsc -p packages/auth/tsconfig.json --noEmit && tsc -p packages/logger/tsconfig.json --noEmit && tsc -p packages/service-clients/tsconfig.json --noEmit && tsc -p infra/gateway/tsconfig.json --noEmit && tsc -p services/checker-service/tsconfig.json --noEmit && tsc -p services/media-storage-service/tsconfig.json --noEmit && tsc -p services/document-export-service/tsconfig.json --noEmit && tsc -p services/hrm-core-api/tsconfig.json --noEmit && tsc -p services/meeting-service/tsconfig.json --noEmit && tsc -p services/line-bot-service/tsconfig.json --noEmit",
+    "typecheck:packages": "tsc -p packages/contracts/tsconfig.json --noEmit && tsc -p packages/auth/tsconfig.json --noEmit && tsc -p packages/logger/tsconfig.json --noEmit && tsc -p packages/service-clients/tsconfig.json --noEmit && tsc -p infra/gateway/tsconfig.json --noEmit && tsc -p services/checker-service/tsconfig.json --noEmit && tsc -p services/media-storage-service/tsconfig.json --noEmit && tsc -p services/document-export-service/tsconfig.json --noEmit && tsc -p services/hrm-core-api/tsconfig.json --noEmit && tsc -p services/meeting-service/tsconfig.json --noEmit && tsc -p services/line-bot-service/tsconfig.json --noEmit && tsc -p packages/db-schema/tsconfig.json --noEmit && tsc -p packages/leave-domain/tsconfig.json --noEmit && tsc -p packages/line-domain/tsconfig.json --noEmit && tsc -p packages/meeting-domain/tsconfig.json --noEmit && tsc -p packages/salary-domain/tsconfig.json --noEmit && tsc -p packages/storage-direct/tsconfig.json --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",
     "db:migrate": "tsx --env-file-if-exists=.env scripts/db/migrate.ts",
@@ -58,7 +58,13 @@
     "react-dom": "^19.3.1",
     "swr": "^2.5.1",
     "tailwind-merge": "^3.7.0",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@hrm/db-schema": "workspace:*",
+    "@hrm/leave-domain": "workspace:*",
+    "@hrm/line-domain": "workspace:*",
+    "@hrm/meeting-domain": "workspace:*",
+    "@hrm/salary-domain": "workspace:*",
+    "@hrm/storage-direct": "workspace:*"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^7.0.1",

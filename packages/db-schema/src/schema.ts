@@ -1,3 +1,8 @@
+// Single source of truth for the HRM Drizzle schema (Phase 5 follow-up:
+// packages migration). Monolith lib/db/schema.ts and services re-export or
+// import from here — never copy this file again. Type-only imports of
+// monolith domain types are erased at runtime, so Elysia services can
+// bundle this package standalone on Vercel.
 import {
   type AnyPgColumn,
   boolean,
@@ -20,15 +25,15 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import type { WorkTrackingRecordStatus, WorkTrackingSession, WorkTrackingSubStatus } from "../../../../lib/work-tracking/types";
-import type { EmployeePayrollData } from "../../../../lib/employees/payroll-data";
+import type { WorkTrackingRecordStatus, WorkTrackingSession, WorkTrackingSubStatus } from "../../../lib/work-tracking/types";
+import type { EmployeePayrollData } from "../../../lib/employees/payroll-data";
 import type { Role } from "@hrm/auth";
 import type {
   PayrollEmployeeOverride,
   PayrollPeriodSettings,
   PayrollRow,
   PayrollRunStatus,
-} from "../../../../lib/payroll/types";
+} from "../../../lib/payroll/types";
 
 // Operational bot data stays separate from the HRM's employee and leave records.
 export const lineBotStates = pgTable("line_bot_states", {

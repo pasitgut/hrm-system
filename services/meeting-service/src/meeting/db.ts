@@ -5,7 +5,7 @@
 // SQL queries against the shared database remain as fallback.
 import { createCoreApiClient } from "@hrm/service-clients";
 import { sqlClient } from "../db/client";
-import type { Employee } from "./types";
+import type { Employee } from "@hrm/meeting-domain";
 
 export interface QueryExecutor {
   query<T = Record<string, any>>(

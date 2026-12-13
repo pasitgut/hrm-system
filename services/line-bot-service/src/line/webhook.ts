@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { db } from "../db/client";
-import { lineWebhookEvents } from "../db/schema";
+import { lineWebhookEvents } from "@hrm/db-schema";
 
 const eventSchema = z.object({ webhookEventId: z.string().min(1).max(128), timestamp: z.number().int().nonnegative(), type: z.string(), source: z.object({ type: z.string(), userId: z.string().max(64).optional() }).passthrough(), replyToken: z.string().optional(), message: z.object({ type: z.string(), text: z.string().max(5000).optional() }).passthrough().optional(), postback: z.object({ data: z.string().max(1000), params: z.object({ datetime: z.string().optional(), date: z.string().optional() }).optional() }).optional() });
 const webhookSchema = z.object({ events: z.array(eventSchema).max(100) });

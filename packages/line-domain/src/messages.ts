@@ -109,7 +109,7 @@ export function getLeaveConfirmationFlex(input: { type: string; start: string; e
   }, draft);
 }
 
-export function buildUserLeaveSuccessFlex( type, startDateStr, endDateStr, channel, remark, cancelData) {
+export function buildUserLeaveSuccessFlex(type: string, startDateStr: string, endDateStr: string, channel: string, remark: string, cancelData: unknown) {
   return {
     type: "flex", altText: `📝 ยื่นคำขอลาสำเร็จเรียบร้อยแล้ว!`,
     contents: {
@@ -200,7 +200,7 @@ export function buildAdminLeaveRequestFlex(input: { reference: string; id: strin
   return payload;
 }
 
-export function buildLeaveResultFlex( status, type, userName, start, end, adminName) {
+export function buildLeaveResultFlex(status: string, type: string, userName: string, start: Date | string, end: Date | string, adminName: string) {
   const isApproved = (status === 'อนุมัติแล้ว');
   const statusColor = isApproved ? '#2ecc71' : '#e74c3c';
   const statusIcon = isApproved ? '✅' : '❌';
@@ -234,7 +234,7 @@ export function buildLeaveResultFlex( status, type, userName, start, end, adminN
   return payload;
 }
 
-export function createEventCard(event) {
+export function createEventCard(event: { title: string; start: Date | string; end: Date | string }) {
   return {
     type: "bubble", size: "deca", body: {
       type: "box", layout: "vertical", spacing: "sm", contents: [
