@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createDocumentExportClient } from "@hrm/service-clients";
 import ExcelJS from "exceljs";
 import { z } from "zod";
 import { launchChromium } from "@/lib/meeting/chromium";
@@ -48,6 +49,30 @@ export async function GET(
     );
     const format = req.nextUrl.searchParams.get("format") ?? "xlsx";
     const name = `T.HOME-${id.slice(0, 8)}`;
+
+    // Phase 2: Delegate PDF & XLSX rendering to document-export-service (Zero Chromium) when configured.
+    const exportServiceUrl = process.env.EXPORT_SERVICE_URL?.trim();
+    if (exportServiceUrl && (format === "pdf" || format === "xlsx")) {
+      const client = createDocumentExportClient({
+        baseUrl: exportServiceUrl,
+        internalSecret: process.env.INTERNAL_SERVICE_SECRET?.trim(),
+      });
+      const requestId = req.headers.get("x-request-id") ?? undefined;
+      const upstream = await client.renderMeetingReport({ format, scores, fileName: name, data: d }, requestId);
+      return new NextResponse(upstream.body, {
+        status: 200,
+        headers: {
+          "Content-Type":
+            upstream.headers.get("content-type")
+            ?? (format === "pdf"
+              ? "application/pdf"
+              : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+          "Content-Disposition": `attachment; filename="${name}.${format}"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
     if (format === "xlsx") {
       const wb = new ExcelJS.Workbook();
       wb.creator = "T.HOME MEETING";

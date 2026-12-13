@@ -6,6 +6,7 @@ export const CLOUDINARY_FOLDERS = {
   avatar: "hrm/avatars",
   agreement: "hrm/agreements",
   leave: "hrm/leave",
+  feedback: "hrm/feedback",
 } as const;
 
 export type CloudinaryScope = keyof typeof CLOUDINARY_FOLDERS;

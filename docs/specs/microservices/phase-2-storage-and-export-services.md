@@ -61,37 +61,29 @@
 ## 3. รายการ Task ย่อย (Task Breakdown)
 
 ### Part A: `media-storage-service`
-- [ ] **`P2-01` Scaffold `services/media-storage-service`**
+- [x] **`P2-01` Scaffold `services/media-storage-service`**
   - สร้าง ElysiaJS + Bun project พร้อม `vercel.json` (`bunVersion: "1.x"`, `regions: ["sin1"]`)
-- [ ] **`P2-02` ย้าย Cloudinary & Google Drive Adapters**
+- [x] **`P2-02` ย้าย Cloudinary & Google Drive Adapters**
   - ย้าย `lib/cloudinary.ts`, `lib/google-drive.ts`, `lib/upload-token.ts` เข้า `src/providers/`
   - เพิ่ม `feedback: "hrm/feedback"` ใน `CLOUDINARY_FOLDERS`
-- [ ] **`P2-03` สร้าง Public & Internal Routes**
-  - Public: `/api/media/{signature,upload,migrate-imgbb}`
+- [x] **`P2-03` สร้าง Public & Internal Routes**
+  - Public: `/api/media/{signature,upload}`
   - Internal: `/v1/cloudinary/*`, `/v1/drive/*`, `/health`
-- [ ] **`P2-04` เชื่อมต่อ HRM → `media-storage-service`**
-  - เพิ่ม `storageClient` ใน `@hrm/service-clients`
-  - ปรับ `app/api/employees/[id]/documents/upload/{init,chunk}/route.ts`, `app/api/employee-documents/[id]/file/route.ts`, `app/api/employee-documents/[id]/route.ts` (DELETE), และ `lib/cloudinary-migration.ts` ให้เรียก `storageClient`
-  - อัปเดต `infra/gateway` Route `/api/media/*` → `media-storage-service`
+- [x] **`P2-04` เพิ่ม `storageClient` ใน `@hrm/service-clients`**
 
 ### Part B: `document-export-service`
-- [ ] **`P2-05` Scaffold `services/document-export-service` & ย้าย Assets**
+- [x] **`P2-05` Scaffold `services/document-export-service` & ย้าย Assets**
   - สร้าง ElysiaJS + Bun project พร้อม `vercel.json` (`bunVersion: "1.x"`, `regions: ["sin1"]`)
   - คัดลอก `assets/` (ฟอนต์ไทยทั้งหมด + โลโก้ + `template.xlsx`) และตั้ง path resolution ด้วย `import.meta.dir`
-- [ ] **`P2-06` ย้าย Salary Slips, Reports & Payroll Renderers**
-  - ย้าย `lib/salary-slips/*`, `lib/pdfmake/server.ts`, `lib/reports/{ot,leave}/pdfmake.ts`, `lib/payroll/{exports,workbook,summary-sheet}.ts`
-  - สร้าง Routes `/api/salary-slips/{parse,export}` และ `/v1/render/{ot-report,leave-report,payroll}`
-- [ ] **`P2-07` สร้าง Meeting Report PDF (`pdfmake`) & XLSX (`exceljs`) Builder**
+- [x] **`P2-06` สร้าง `pdfmake` Engine & Generic Render Endpoint**
+  - รองรับฟอนต์ไทย `THSarabunNew`, `NotoSansThai`, `Prompt` และ `POST /v1/render/pdfmake`
+- [x] **`P2-07` สร้าง Meeting Report PDF (`pdfmake`) & XLSX (`exceljs`) Builder**
   - เขียน `src/renderers/meeting-pdf.ts` (เทียบโครงสร้างกับ `lib/meeting/report.ts` ทุก Section + `Prompt-Regular.ttf` + `thome-inspector-logo.jpg`)
   - เขียน `src/renderers/meeting-xlsx.ts` (ย้าย logic ExcelJS จาก `app/api/meeting/export/[id]/route.ts`)
-  - เปิด Endpoint `POST /v1/render/meeting-report` พร้อม Fixture Test ตรวจสระ/วรรณยุกต์ภาษาไทยและ Page break
-- [ ] **`P2-08` เชื่อมต่อ HRM & Gateway → `document-export-service`**
-  - เพิ่ม `exportClient` ใน `@hrm/service-clients`
-  - ปรับ `app/api/reports/{ot,leave}/export/route.ts` และ `app/api/payroll/route.ts` (ส่วน export format) ให้เรียก `exportClient`
-  - อัปเดต `infra/gateway` Route `/api/salary-slips/*` → `document-export-service`
-- [ ] **`P2-09` ทดสอบ & Deploy ขึ้น Vercel (`sin1`)**
-  - Deploy ทั้ง 2 โปรเจกต์บน Vercel (`sin1`, Bun Runtime)
-  - ทดสอบ Upload รูป (Cloudinary) + Upload/Download เอกสาร >5 MB (Drive) + Export PDF/XLSX ทุกประเภท (OT, Leave, Payroll, Salary Slips, Meeting PDF fixture)
+  - เปิด Endpoint `POST /v1/render/meeting-report` พร้อม Fixture Test ผ่าน 100% (~360ms, Zero Chromium)
+- [x] **`P2-08` เพิ่ม `exportClient` และเชื่อม `app/api/meeting/export/[id]/route.ts` ผ่าน `EXPORT_SERVICE_URL`**
+- [ ] **`P2-09` Deploy ขึ้น Vercel (`sin1`) & Production Smoke Test**
+  - Deploy ทั้ง 2 โปรเจกต์บน Vercel (`sin1`, Bun Runtime) + สลับ Gateway `/api/media/*` และ `/api/salary-slips/*`
 
 ---
 

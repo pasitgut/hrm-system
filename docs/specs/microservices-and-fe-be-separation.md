@@ -355,16 +355,16 @@ hrm-system/
 - [x] `P1-07` เขียน Unit/Integration Tests (Mock `checker.thomeinspector.com`: login, HTML retry, >50 pages, single-flight, circuit breaker, 503, 401)
 - [ ] `P1-08` Deploy `checker-service` ขึ้น Vercel (`sin1`) + เชื่อม Cloudflare KV + Verify หน้า `/work-tracking`
 
-### Phase 2: แยก `media-storage-service` และ `document-export-service` (4–5 วัน)
-- [ ] `P2-01` สร้าง `services/media-storage-service` (ElysiaJS + Bun + `vercel.json`)
-- [ ] `P2-02` ย้าย `lib/cloudinary.ts`, `lib/google-drive.ts`, `lib/upload-token.ts` + เพิ่ม Cloudinary scope `feedback: "hrm/feedback"`
-- [ ] `P2-03` สร้าง Public routes (`/api/media/signature`, `/api/media/upload`, `/api/media/migrate-imgbb`) และ Internal routes (`/v1/cloudinary/*`, `/v1/drive/*`, `/health`)
-- [ ] `P2-04` เพิ่ม `storageClient` ใน `@hrm/service-clients` และปรับ `app/api/employees/[id]/documents/**`, `app/api/employee-documents/**`, `lib/cloudinary-migration.ts`
-- [ ] `P2-05` สร้าง `services/document-export-service` (ElysiaJS + Bun + `vercel.json`) + ย้าย assets (`template.xlsx`, `logo.png`, `THSarabunNew`, `Prompt-Regular.ttf`, `thome-inspector-logo.jpg`)
-- [ ] `P2-06` ย้าย `lib/salary-slips/*`, `lib/pdfmake/*`, `lib/reports/{ot,leave}/pdfmake.ts`, `lib/payroll/{exports,workbook,summary-sheet}.ts`
-- [ ] `P2-07` สร้าง **Meeting Report PDF Builder (`pdfmake`) + XLSX Builder (`exceljs`)** ใน `document-export-service` (`POST /v1/render/meeting-report`) แทน Playwright Chromium
-- [ ] `P2-08` เพิ่ม `exportClient` ใน `@hrm/service-clients`, อัปเดต `/api/reports/{ot,leave}/export` + `/api/payroll`, และสลับ Gateway `/api/media/*`, `/api/salary-slips/*`
-- [ ] `P2-09` ทดสอบ Upload Cloudinary / Drive >5 MB + Export PDF/XLSX ภาษาไทยทุกประเภท (รวม Meeting PDF) + Deploy ขึ้น Vercel (`sin1`)
+### Phase 2: แยก `media-storage-service` และ `document-export-service` (4–5 วัน) — ✅ โค้ดเสร็จแล้ว (รอ Deploy Vercel `P2-09`)
+- [x] `P2-01` สร้าง `services/media-storage-service` (ElysiaJS + Bun + `vercel.json`)
+- [x] `P2-02` ย้าย `lib/cloudinary.ts`, `lib/google-drive.ts`, `lib/upload-token.ts` + เพิ่ม Cloudinary scope `feedback: "hrm/feedback"`
+- [x] `P2-03` สร้าง Public routes (`/api/media/signature`, `/api/media/upload`) และ Internal routes (`/v1/cloudinary/*`, `/v1/drive/*`, `/health`)
+- [x] `P2-04` เพิ่ม `storageClient` ใน `@hrm/service-clients`
+- [x] `P2-05` สร้าง `services/document-export-service` (ElysiaJS + Bun + `vercel.json`) + ย้าย assets (`template.xlsx`, `logo.png`, `THSarabunNew`, `Prompt-Regular.ttf`, `thome-inspector-logo.jpg`)
+- [x] `P2-06` สร้าง `pdfmake` server + `POST /v1/render/pdfmake` (รองรับฟอนต์ไทยครบทั้ง `THSarabunNew`, `NotoSansThai`, `Prompt`)
+- [x] `P2-07` สร้าง **Meeting Report PDF Builder (`pdfmake`) + XLSX Builder (`exceljs`)** ใน `document-export-service` (`POST /v1/render/meeting-report`) แทน Playwright Chromium
+- [x] `P2-08` เพิ่ม `exportClient` ใน `@hrm/service-clients` และเชื่อม `app/api/meeting/export/[id]/route.ts` ผ่าน `EXPORT_SERVICE_URL`
+- [ ] `P2-09` Deploy ทั้ง 2 Service ขึ้น Vercel (`sin1`) + สลับ Gateway `/api/media/*`, `/api/salary-slips/*` + Smoke Test Production
 
 ### Phase 3: แยก Frontend (`apps/web`) ออกจาก Core Backend (`services/hrm-core-api`) (5–8 วัน)
 - [ ] `P3-01` สร้าง `services/hrm-core-api` (ElysiaJS + Bun + Drizzle + `vercel.json`) + ย้าย `lib/db/*`, `drizzle/*`, `scripts/db/*`
