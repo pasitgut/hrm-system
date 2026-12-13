@@ -423,7 +423,7 @@ function AssetRequestCard({ item, isManager, employeeId = "", employeeCode, agre
               <div className="mt-2 overflow-x-auto rounded-sm border border-border bg-card">
                 <table className="w-full min-w-[420px] text-left text-xs">
                   <thead className="bg-muted text-muted-foreground"><tr><th className="px-3 py-2 font-medium">ทรัพย์สิน</th><th className="w-20 px-3 py-2 font-medium">จำนวน</th><th className="px-3 py-2 font-medium">หมายเหตุ</th></tr></thead>
-                  <tbody>{itemDetails.map((detail, index) => <tr key={`${detail.name}-${index}`} className="border-t border-border"><td className="px-3 py-2">{detail.name}</td><td className="px-3 py-2 tabular-nums">{detail.quantity}</td><td className="px-3 py-2 text-muted-foreground">{detail.note || "—"}</td></tr>)}</tbody>
+                  <tbody>{itemDetails.map((detail, index) => <tr key={`${detail.name}-${index}`} className="border-t border-border"><td className="px-3 py-2">{detail.name}</td><td className="px-3 py-2 tabular-nums">{detail.quantity}</td><td className="px-3 py-2 text-muted-foreground">{detail.note || "—"}{detail.assetId ? <span className="ml-2 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium text-foreground">จากคลัง</span> : null}</td></tr>)}</tbody>
                 </table>
               </div>
             </div>
@@ -599,7 +599,8 @@ export function AssetBorrowingRequests({ isManager = false, canViewCompany = isM
   const [remarks, setRemarks] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [additionalImages, setAdditionalImages] = useState("");
-  const [assetItems, setAssetItems] = useState([{ name: "", quantity: "1", note: "" }]);
+  const [assetItems, setAssetItems] = useState([{ name: "", quantity: "1", note: "", assetId: "" }]);
+  const [availableAssets, setAvailableAssets] = useState([]);
   const [borrowerSignature, setBorrowerSignature] = useState("");
   const [agreementTemplateId, setAgreementTemplateId] = useState("");
 
@@ -635,6 +636,16 @@ export function AssetBorrowingRequests({ isManager = false, canViewCompany = isM
     window.addEventListener("asset-requests:refresh", handleRequestUpdate);
     return () => window.removeEventListener("asset-requests:refresh", handleRequestUpdate);
   }, []);
+
+  useEffect(() => {
+    if (!createOpen) return;
+    let cancelled = false;
+    fetch("/api/asset-inventory?status=available")
+      .then((response) => response.ok ? response.json() : { items: [] })
+      .then((payload) => { if (!cancelled) setAvailableAssets(payload.items || []); })
+      .catch(() => { if (!cancelled) setAvailableAssets([]); });
+    return () => { cancelled = true; };
+  }, [createOpen]);
 
   useEffect(() => {
     if (!isManager) return;
@@ -691,7 +702,7 @@ export function AssetBorrowingRequests({ isManager = false, canViewCompany = isM
     setRemarks("");
     setImageUrl("");
     setAdditionalImages("");
-    setAssetItems([{ name: "", quantity: "1", note: "" }]);
+    setAssetItems([{ name: "", quantity: "1", note: "", assetId: "" }]);
     setBorrowerSignature("");
     setAgreementTemplateId("");
     setFormError("");
@@ -701,7 +712,12 @@ export function AssetBorrowingRequests({ isManager = false, canViewCompany = isM
     event.preventDefault();
     setSubmitting(true);
     setFormError("");
-    const itemPayload = assetItems.map((item) => ({ name: item.name.trim(), quantity: Number(item.quantity), note: item.note.trim() }));
+    const itemPayload = assetItems.map((item) => ({
+      name: item.name.trim(),
+      quantity: Number(item.quantity),
+      note: item.note.trim(),
+      ...(item.assetId ? { assetId: item.assetId } : {}),
+    }));
     if (itemPayload.some((item) => !item.name || !Number.isInteger(item.quantity) || item.quantity <= 0)) {
       setFormError("กรุณากรอกชื่อและจำนวนของทรัพย์สินแต่ละรายการให้ถูกต้อง");
       setSubmitting(false);
@@ -795,10 +811,29 @@ export function AssetBorrowingRequests({ isManager = false, canViewCompany = isM
           <Input type="date" label="วันที่กำหนดคืน" value={toDate} onChange={setToDate} />
         </div>
         <div className="grid gap-3">
-          <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">รายการที่ขอยืม</h3><Button type="button" size="xs" variant="outline" leadingIcon={RiAddLine} disabled={assetItems.length >= 10} onClick={() => setAssetItems((current) => [...current, { name: "", quantity: "1", note: "" }])}>เพิ่มรายการ</Button></div>
+          <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">รายการที่ขอยืม</h3><Button type="button" size="xs" variant="outline" leadingIcon={RiAddLine} disabled={assetItems.length >= 10} onClick={() => setAssetItems((current) => [...current, { name: "", quantity: "1", note: "", assetId: "" }])}>เพิ่มรายการ</Button></div>
           {assetItems.map((item, index) => <div key={index} className="grid gap-2 border border-border p-3 sm:grid-cols-[minmax(0,1fr)_96px_minmax(0,1fr)_40px] sm:items-end">
+            <div className="grid gap-1.5 sm:col-span-4">
+              <label htmlFor={`asset-item-source-${index}`} className="text-sm font-medium">เลือกจากคลังทรัพย์สิน (ไม่บังคับ)</label>
+              <select
+                id={`asset-item-source-${index}`}
+                value={item.assetId || ""}
+                disabled={availableAssets.length === 0}
+                onChange={(event) => {
+                  const assetId = event.currentTarget.value;
+                  const asset = availableAssets.find((candidate) => candidate.id === assetId);
+                  setAssetItems((current) => current.map((candidate, itemIndex) => itemIndex === index
+                    ? { ...candidate, assetId, ...(asset ? { name: asset.name, quantity: "1", note: asset.serialNumber ? `Serial: ${asset.serialNumber}` : candidate.note } : {}) }
+                    : candidate));
+                }}
+                className="min-h-10 w-full rounded-sm border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+              >
+                <option value="">{availableAssets.length ? "พิมพ์ชื่อเอง (ไม่ผูกคลัง)" : "ยังไม่มีทรัพย์สินว่างในคลัง — พิมพ์ชื่อเองได้"}</option>
+                {availableAssets.map((asset) => <option key={asset.id} value={asset.id}>{asset.name}{asset.serialNumber ? ` · ${asset.serialNumber}` : ""}{asset.categoryName ? ` · ${asset.categoryName}` : ""}</option>)}
+              </select>
+            </div>
             <Input label={`ชื่อทรัพย์สิน ${index + 1}`} value={item.name} onChange={(value) => updateItem(index, "name", value)} placeholder="เช่น โน้ตบุ๊ก" isRequired />
-            <Input label="จำนวน" type="number" min="1" step="1" value={item.quantity} onChange={(value) => updateItem(index, "quantity", value)} isRequired />
+            <Input label="จำนวน" type="number" min="1" step="1" value={item.quantity} onChange={(value) => updateItem(index, "quantity", value)} isRequired isDisabled={Boolean(item.assetId)} />
             <Input label="หมายเหตุ" value={item.note} onChange={(value) => updateItem(index, "note", value)} placeholder="รุ่นหรือรายละเอียดเพิ่มเติม" />
             <Button type="button" size="icon" variant="ghost" aria-label={`ลบรายการ ${index + 1}`} disabled={assetItems.length === 1} onClick={() => setAssetItems((current) => current.filter((_, itemIndex) => itemIndex !== index))}><RiDeleteBinLine aria-hidden /></Button>
           </div>)}

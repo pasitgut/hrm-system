@@ -26,6 +26,7 @@ export default function AssetModule() {
         title="การยืมคืนทรัพย์สิน"
         description="สร้างและติดตามคำขอยืม การลงนาม และการตรวจรับคืนในระบบบุคคล"
         actions={<>
+          <Button asChild variant="outline"><Link href="/assets/inventory">คลังทรัพย์สิน</Link></Button>
           {canManageTemplates ? <Button asChild variant="outline"><Link href="/assets/agreements">จัดการ Agreement</Link></Button> : null}
           {canCreateRequest ? <Button leadingIcon={RiAddLine} onClick={() => setCreateOpen(true)}>สร้างคำขอยืม</Button> : null}
         </>}

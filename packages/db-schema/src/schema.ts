@@ -439,12 +439,57 @@ export const assetRequestItems = pgTable(
     name: text("name").notNull(),
     quantity: integer("quantity").notNull().default(1),
     note: text("note").notNull().default(""),
+    // Optional link to the asset inventory unit this line borrows.
+    assetId: uuid("asset_id").references(() => assets.id, { onDelete: "set null" }),
   },
   (t) => [
     primaryKey({ columns: [t.requestId, t.position] }),
     check("asset_request_items_position_nonnegative", sql`${t.position} >= 0`),
     check("asset_request_items_quantity_positive", sql`${t.quantity} > 0`),
     check("asset_request_items_name_not_blank", sql`length(btrim(${t.name})) > 0`),
+  ],
+);
+
+// Asset inventory master (migration 0039): categories + individual units
+// that borrow requests can optionally reference per line item. Free-text
+// lines remain supported for items not registered in inventory.
+export const assetCategories = pgTable(
+  "asset_categories",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    name: varchar("name", { length: 120 }).notNull().unique(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("asset_categories_name_not_blank", sql`length(btrim(${t.name})) > 0`)],
+);
+
+export const assetStatusEnum = pgEnum("asset_status", ["available", "borrowed", "maintenance", "retired"]);
+
+export const assets = pgTable(
+  "assets",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    name: varchar("name", { length: 255 }).notNull(),
+    categoryId: uuid("category_id").references(() => assetCategories.id, { onDelete: "set null" }),
+    serialNumber: varchar("serial_number", { length: 120 }).unique(),
+    status: assetStatusEnum("status").notNull().default("available"),
+    currentRequestId: uuid("current_request_id").references(() => assetRequests.id, { onDelete: "set null" }),
+    notes: text("notes").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    version: integer("version").notNull().default(1),
+  },
+  (t) => [
+    index("assets_status_idx").on(t.status),
+    index("assets_category_idx").on(t.categoryId),
+    check("assets_name_not_blank", sql`length(btrim(${t.name})) > 0`),
+    check("assets_version_positive", sql`${t.version} > 0`),
+    check(
+      "assets_borrowed_requires_request",
+      sql`${t.status} <> 'borrowed' OR ${t.currentRequestId} IS NOT NULL`,
+    ),
   ],
 );
 

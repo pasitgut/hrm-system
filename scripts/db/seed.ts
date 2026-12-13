@@ -9,8 +9,10 @@ import {
   leaveTypes,
   positions,
   requestStatuses,
+  assetAgreementTemplates,
   rolePermissions,
 } from "@/lib/db/schema";
+import { COMPANY_BORROW_AGREEMENT } from "@/asset-borrowing/presets/companyAgreements";
 import { getAdminConfig } from "@/lib/auth/admin";
 import { assertSafeToRewriteData } from "./guard";
 
@@ -75,6 +77,20 @@ async function main() {
     { code: "personal", name: "ลากิจ", annualQuotaDays: 6, quotaBasis: "tenure" },
     { code: "birthday", name: "ลาวันเกิด", annualQuotaDays: 1 },
     { code: "vacation", name: "ลาพักร้อน", annualQuotaDays: 6 },
+  ]);
+
+  // Default borrow agreement template (company preset) so the agreement
+  // workflow works on a fresh install without manual template creation.
+  await db.insert(assetAgreementTemplates).values([
+    {
+      type: "borrow",
+      title: COMPANY_BORROW_AGREEMENT.title,
+      headerHtml: COMPANY_BORROW_AGREEMENT.header,
+      bodyHtml: COMPANY_BORROW_AGREEMENT.body,
+      footerHtml: COMPANY_BORROW_AGREEMENT.footer,
+      isActive: true,
+      createdByName: "ระบบ (แม่แบบบริษัท)",
+    },
   ]);
 
   await db.insert(rolePermissions).values(

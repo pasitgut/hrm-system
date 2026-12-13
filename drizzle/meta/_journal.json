@@ -267,6 +267,20 @@
       "when": 1795868800000,
       "tag": "0037_optional_executive_employee_code",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795868900000,
+      "tag": "0038_line_bot_command_keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1795869000000,
+      "tag": "0039_asset_inventory",
+      "breakpoints": true
     }
   ]
 }

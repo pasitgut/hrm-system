@@ -67,6 +67,9 @@ export const assetItemSchema = z.object({
   name: z.string().trim().min(1),
   quantity: z.number().int().positive(),
   note: z.string().trim(),
+  // Optional link to an inventory unit (assets table). Serialized as the
+  // 4th pipe segment so legacy 3-segment lines keep parsing unchanged.
+  assetId: z.string().uuid().optional(),
 });
 export type AssetItem = z.infer<typeof assetItemSchema>;
 
@@ -78,9 +81,14 @@ export function parseAssetItems(value: string): AssetItem[] {
   if (lines.length === 0) throw new Error('กรุณาระบุรายการทรัพย์สิน');
   if (lines.length > 10) throw new Error('รายการทรัพย์สินมีได้ไม่เกิน 10 รายการ');
   return lines.map((line) => {
-    const [name, quantityText, note = ''] = line.split('|').map((part) => part.trim());
+    const [name, quantityText, note = '', assetId] = line.split('|').map((part) => part.trim());
     const quantity = quantityText ? Number(quantityText) : 1;
-    const result = assetItemSchema.safeParse({ name, quantity, note });
+    const result = assetItemSchema.safeParse({
+      name,
+      quantity,
+      note,
+      ...(assetId ? { assetId } : {}),
+    });
     if (!result.success) throw new Error(`รายการทรัพย์สินไม่ถูกต้อง: ${name || 'ไม่ระบุชื่อ'}`);
     return result.data;
   });
@@ -90,7 +98,7 @@ export function serializeAssetItems(items: readonly AssetItem[]): string {
   if (items.length === 0 || items.length > 10) throw new Error('รายการทรัพย์สินต้องมี 1–10 รายการ');
   return items
     .map((item) => assetItemSchema.parse(item))
-    .map((item) => `${item.name}|${item.quantity}|${item.note}`)
+    .map((item) => (item.assetId ? `${item.name}|${item.quantity}|${item.note}|${item.assetId}` : `${item.name}|${item.quantity}|${item.note}`))
     .join('\n');
 }
 

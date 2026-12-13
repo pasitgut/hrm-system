@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import {
   agreementParticipantForSignatureBox,
   assetAgreementSchema,
@@ -21,6 +21,7 @@ import {
   assetRequestItems,
   assetRequestReads,
   assetRequests,
+  assets,
   employees,
 } from "@/lib/db/schema";
 
@@ -246,6 +247,68 @@ async function addEvent(
 }
 
 export class DrizzleAssetRepository implements AssetRepository {
+
+  // --- Asset inventory linkage -------------------------------------------------
+  // Request lines may reference a specific inventory unit (assetId). Units
+  // are only reserved at approval/handover time (status -> borrowed) and
+  // released on return/reject/delete, so multiple pending requests may
+  // reference the same unit — the first completed handover wins.
+
+  private async lockRequestAssetIds(tx: AssetTransaction, requestId: string): Promise<string[]> {
+    const rows = await tx
+      .select({ assetId: assetRequestItems.assetId })
+      .from(assetRequestItems)
+      .where(and(eq(assetRequestItems.requestId, requestId), isNotNull(assetRequestItems.assetId)));
+    return [...new Set(rows.map((row) => row.assetId as string))];
+  }
+
+  private async markAssetsBorrowed(tx: AssetTransaction, requestId: string): Promise<void> {
+    const assetIds = await this.lockRequestAssetIds(tx, requestId);
+    for (const assetId of assetIds) {
+      const [asset] = await tx.select().from(assets).where(eq(assets.id, assetId)).for("update");
+      if (!asset) throw new AssetRepositoryError("ไม่พบทรัพย์สินในคลังที่อ้างถึงในคำขอนี้");
+      if (asset.status !== "available") {
+        throw new AssetRepositoryError(
+          `ทรัพย์สิน "${asset.name}" ไม่ว่างให้ยืม (สถานะปัจจุบัน: ${asset.status === "borrowed" ? "ถูกยืมอยู่" : asset.status})`,
+        );
+      }
+      await tx.update(assets).set({
+        status: "borrowed",
+        currentRequestId: requestId,
+        version: sql`${assets.version} + 1`,
+        updatedAt: new Date(),
+      }).where(eq(assets.id, assetId));
+    }
+  }
+
+  private async releaseRequestAssets(tx: AssetTransaction, requestId: string): Promise<void> {
+    await tx.update(assets).set({
+      status: "available",
+      currentRequestId: null,
+      version: sql`${assets.version} + 1`,
+      updatedAt: new Date(),
+    }).where(eq(assets.currentRequestId, requestId));
+  }
+
+  private async assertLinkedAssetsAvailable(
+    tx: AssetTransaction,
+    items: readonly { assetId?: string; quantity: number; name: string }[],
+  ): Promise<void> {
+    for (const item of items) {
+      if (!item.assetId) continue;
+      if (item.quantity !== 1) {
+        throw new AssetRepositoryError(`รายการ "${item.name}" ที่ผูกกับคลังทรัพย์สินระบุจำนวนได้ 1 ชิ้นต่อรายการ`);
+      }
+      const [asset] = await tx.select().from(assets).where(eq(assets.id, item.assetId)).for("update");
+      if (!asset) throw new AssetRepositoryError(`ไม่พบทรัพย์สินในคลัง: ${item.name}`);
+      if (asset.status !== "available") {
+        throw new AssetRepositoryError(
+          `ทรัพย์สิน "${asset.name}" ไม่ว่างให้ยืม (สถานะปัจจุบัน: ${asset.status === "borrowed" ? "ถูกยืมอยู่" : asset.status})`,
+        );
+      }
+    }
+  }
+
   constructor(
     private readonly actorEmployeeId: string | null,
     private readonly actorDisplayName = "ผู้ดูแลระบบ",
@@ -325,6 +388,7 @@ export class DrizzleAssetRepository implements AssetRepository {
           approvedBorrowByName: input.initialApprovedBy ?? "",
           approvedBorrowAt: input.initialStatus === "approved" ? input.formDate : null,
         });
+        await this.assertLinkedAssetsAvailable(tx, items);
         await tx.insert(assetRequestItems).values(items.map((item, position) => ({ requestId: input.id, position, ...item })));
         await this.writeAttachments(tx, input.id, "request", input.imageUrl ? [input.imageUrl] : []);
         await this.writeAttachments(tx, input.id, "additional", input.additionalImages);
@@ -366,6 +430,8 @@ export class DrizzleAssetRepository implements AssetRepository {
         version: sql`${assetRequests.version} + 1`,
         updatedAt: new Date(),
       }).where(eq(assetRequests.id, row.id));
+      if (input.status === "approved") await this.markAssetsBorrowed(tx, row.id);
+      if (input.status === "returned" || input.status === "rejected") await this.releaseRequestAssets(tx, row.id);
       if (input.status === "returned") await this.writeAttachments(tx, row.id, "return", input.imageUrl ? [input.imageUrl] : []);
       await addEvent(tx, row.id, this.actorEmployeeId, "status_changed", current, input.status, { returnInspection: input.returnInspection ?? "" });
     });
@@ -381,6 +447,7 @@ export class DrizzleAssetRepository implements AssetRepository {
     await db.transaction(async (tx) => {
       const [row] = await tx.select().from(assetRequests).where(eq(assetRequests.id, id)).for("update");
       if (!row || row.deletedAt) throw new AssetRepositoryError("ไม่พบคำขอยืมทรัพย์สิน");
+      await this.releaseRequestAssets(tx, id);
       await tx.update(assetRequests).set({ deletedAt: new Date(), deletedByEmployeeId: this.actorEmployeeId, updatedAt: new Date(), version: sql`${assetRequests.version} + 1` }).where(eq(assetRequests.id, id));
       await addEvent(tx, id, this.actorEmployeeId, "deleted", statusFromDb[row.status], statusFromDb[row.status]);
     });
@@ -427,6 +494,7 @@ export class DrizzleAssetRepository implements AssetRepository {
         version: sql`${assetRequests.version} + 1`,
         updatedAt: new Date(),
       }).where(eq(assetRequests.id, row.id));
+      await this.releaseRequestAssets(tx, row.id);
       await this.writeAttachments(tx, row.id, "return", input.imageUrl ? [input.imageUrl] : []);
       await addEvent(tx, row.id, this.actorEmployeeId, "return_confirmed", statusFromDb[row.status], "returned", { inspection: input.returnInspection });
     });
@@ -457,6 +525,7 @@ export class DrizzleAssetRepository implements AssetRepository {
         version: sql`${assetRequests.version} + 1`,
         updatedAt: new Date(),
       }).where(eq(assetRequests.id, id));
+      if (completesPendingRequest) await this.markAssetsBorrowed(tx, id);
       await addEvent(tx, id, this.actorEmployeeId, completesPendingRequest ? "agreement_approved" : "agreement_updated", completesPendingRequest ? "pending" : null, completesPendingRequest ? "approved" : null);
     });
   }
@@ -478,6 +547,7 @@ export class DrizzleAssetRepository implements AssetRepository {
         version: sql`${assetRequests.version} + 1`,
         updatedAt: new Date(),
       }).where(eq(assetRequests.id, id));
+      await this.markAssetsBorrowed(tx, id);
       await addEvent(tx, id, this.actorEmployeeId, "form_approved", "pending", "approved");
     });
   }

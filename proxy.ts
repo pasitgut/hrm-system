@@ -6,7 +6,9 @@ import { DEFAULT_SESSION_COOKIE_NAME, verifySessionToken } from "@hrm/auth";
 // GET /api/auth/me (separated frontend).
 const COOKIE_NAME = process.env.SESSION_COOKIE_NAME ?? DEFAULT_SESSION_COOKIE_NAME;
 
-const DISABLED_ASSET_PATHS = ["/api/assets", "/api/asset-loans", "/api/asset-categories"];
+// Legacy asset APIs stay dormant; /api/asset-categories is live again as
+// part of the asset inventory master (see app/api/asset-categories).
+const DISABLED_ASSET_PATHS = ["/api/assets", "/api/asset-loans"];
 
 // Proxy redirects first-login sessions toward password setup. Route handlers
 // and server actions still enforce authorization in lib/auth/dal.ts.

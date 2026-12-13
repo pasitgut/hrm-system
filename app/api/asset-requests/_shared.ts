@@ -15,8 +15,8 @@ function agreementDto(agreement: AssetAgreement | null) {
 
 export function assetRequestDto(item: AssetRequest) {
   const itemDetails = item.items.split(/\r?\n/).filter(Boolean).map((line) => {
-    const [name = "", quantityText = "1", note = ""] = line.split("|");
-    return { name, quantity: Number(quantityText) || 1, note };
+    const [name = "", quantityText = "1", note = "", assetId] = line.split("|");
+    return { name, quantity: Number(quantityText) || 1, note, assetId: assetId?.trim() || null };
   });
   return {
     ...item,
