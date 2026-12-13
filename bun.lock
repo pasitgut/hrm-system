@@ -120,6 +120,22 @@
         "zod": "^4.6.5",
       },
     },
+    "services/hrm-core-api": {
+      "name": "@hrm/hrm-core-api",
+      "version": "0.1.0",
+      "dependencies": {
+        "@hrm/auth": "workspace:*",
+        "@hrm/contracts": "workspace:*",
+        "@hrm/logger": "workspace:*",
+        "@hrm/service-clients": "workspace:*",
+        "bcryptjs": "^3.0.3",
+        "drizzle-orm": "^0.45.3",
+        "elysia": "^1.3.0",
+        "jose": "^6.2.12",
+        "postgres": "^3.4.9",
+        "zod": "^4.6.5",
+      },
+    },
     "services/media-storage-service": {
       "name": "@hrm/media-storage-service",
       "version": "0.1.0",
@@ -247,6 +263,8 @@
     "@hrm/document-export-service": ["@hrm/document-export-service@workspace:services/document-export-service"],
 
     "@hrm/gateway": ["@hrm/gateway@workspace:infra/gateway"],
+
+    "@hrm/hrm-core-api": ["@hrm/hrm-core-api@workspace:services/hrm-core-api"],
 
     "@hrm/logger": ["@hrm/logger@workspace:packages/logger"],
 

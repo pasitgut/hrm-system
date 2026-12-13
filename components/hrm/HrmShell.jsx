@@ -36,7 +36,7 @@ import {
   canManageUserPermissions,
 } from "@/lib/auth/permissions";
 import { canAccessPage } from "@/lib/auth/page-access";
-import { logoutAction } from "@/app/login/actions";
+import { logout } from "@/lib/client/auth";
 import { getRoleShortLabel, normalizeRole } from "@/lib/auth/roles";
 import { DEFAULT_INTEGRATION_STATUS } from "@/lib/integrations/constants";
 import {
@@ -187,11 +187,15 @@ function Header({ displayName, darkMode, onToggleTheme, collapsed, onToggleSideb
         >
           {darkMode ? <RiSunLine aria-hidden="true" /> : <RiMoonLine aria-hidden="true" />}
         </Button>
-        <form action={logoutAction}>
-          <Button type="submit" variant="ghost" size="icon" aria-label="ออกจากระบบ">
-            <RiLogoutBoxRLine aria-hidden="true" />
-          </Button>
-        </form>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="ออกจากระบบ"
+          onClick={() => void logout()}
+        >
+          <RiLogoutBoxRLine aria-hidden="true" />
+        </Button>
       </div>
     </header>
   );

@@ -15,7 +15,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "typecheck:packages": "tsc -p packages/contracts/tsconfig.json --noEmit && tsc -p packages/auth/tsconfig.json --noEmit && tsc -p packages/logger/tsconfig.json --noEmit && tsc -p packages/service-clients/tsconfig.json --noEmit && tsc -p infra/gateway/tsconfig.json --noEmit && tsc -p services/checker-service/tsconfig.json --noEmit && tsc -p services/media-storage-service/tsconfig.json --noEmit && tsc -p services/document-export-service/tsconfig.json --noEmit",
+    "typecheck:packages": "tsc -p packages/contracts/tsconfig.json --noEmit && tsc -p packages/auth/tsconfig.json --noEmit && tsc -p packages/logger/tsconfig.json --noEmit && tsc -p packages/service-clients/tsconfig.json --noEmit && tsc -p infra/gateway/tsconfig.json --noEmit && tsc -p services/checker-service/tsconfig.json --noEmit && tsc -p services/media-storage-service/tsconfig.json --noEmit && tsc -p services/document-export-service/tsconfig.json --noEmit && tsc -p services/hrm-core-api/tsconfig.json --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",
     "db:migrate": "tsx --env-file-if-exists=.env scripts/db/migrate.ts",
@@ -23,7 +23,7 @@
     "db:seed-volume": "tsx --env-file-if-exists=.env scripts/db/seed-volume-data.ts",
     "db:migrate-imgbb-cloudinary": "tsx --env-file-if-exists=.env scripts/db/migrate-imgbb-to-cloudinary.ts",
     "test": "vitest run",
-    "test:packages": "bun test packages/ infra/gateway/tests/ services/checker-service/tests/ services/media-storage-service/tests/ services/document-export-service/tests/",
+    "test:packages": "bun test packages/ infra/gateway/tests/ services/checker-service/tests/ services/media-storage-service/tests/ services/document-export-service/tests/ services/hrm-core-api/tests/",
     "test:watch": "vitest"
   },
   "keywords": [],

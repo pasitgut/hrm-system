@@ -5,6 +5,8 @@
 > **ระยะเวลาประมาณ:** 5–8 วัน  
 > **Deploy Target:** **Vercel Hobby (`sin1`)** — แยก 2 โปรเจกต์ (`apps/web` และ `services/hrm-core-api`) เชื่อมผ่าน **Cloudflare Worker Gateway**
 
+> **สถานะการลงมือ (2026-12-13):** โค้ด `P3-01`–`P3-06` และ `P3-08` เสร็จแล้วตามแพทเทิร์นเดียวกับ Phase 1–2 (service ใหม่ + env-gated delegation + fallback โค้ดเดิมใน monolith): DB layer คัดลอกเข้า `services/hrm-core-api/src/db/`, Auth/System/Internal endpoints implement native ใน Elysia พร้อม unit tests, Route Handlers ทั้ง 55 เส้น (Batch 1–4) ถูก mount ผ่าน `src/legacy-adapter.ts` (สลับ Gateway `/api/*` → core-api ได้ทันที และ re-implement native ทีละ batch ได้โดยลบออกจาก `LEGACY_ROUTES`), ฝั่งเว็บตัด coupling 3 จุดครบผ่าน `lib/server-api.ts` + `POST /api/auth/{login,logout}` เมื่อตั้ง `CORE_API_URL` (ไม่ตั้ง = DB path เดิม). เหลือ **`P3-07` ย้ายกายภาพเข้า `apps/web`**, **`P3-09` clean dependencies ของ `apps/web`** (ทำคู่กันตอนสร้างโปรเจกต์แยก) และ **`P3-10`/`P3-07` deploy** — `next build` โดยไม่ตั้ง `DATABASE_URL` ผ่านแล้ว, `bun run test:packages` 44 tests ผ่าน
+
 ---
 
 ## 1. เป้าหมาย & ขอบเขต (Scope)
@@ -75,29 +77,29 @@ services/hrm-core-api/
 
 ## 3. รายการ Task ย่อย (Task Breakdown)
 
-- [ ] **`P3-01` สร้าง `services/hrm-core-api` & ย้าย DB Layer**
+- [x] **`P3-01` สร้าง `services/hrm-core-api` & ย้าย DB Layer**
   - Scaffold ElysiaJS + Bun project + `vercel.json` (`bunVersion: "1.x"`, `regions: ["sin1"]`)
   - ย้าย `lib/db/*`, `drizzle/*`, `drizzle.config.ts`, `scripts/db/*` เข้า `services/hrm-core-api`
-- [ ] **`P3-02` สร้าง Auth, System & Internal Endpoints**
+- [x] **`P3-02` สร้าง Auth, System & Internal Endpoints**
   - Implement `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
   - Implement `GET /api/system/integrations`, `GET /api/system/ready`
   - Implement `POST /internal/auth/introspect`, `GET /internal/employees/directory`
   - เขียน Unit Tests ครอบคลุม Built-in Admin, Email/Code login, First-login `mustChangePassword`, Inactive user, Revoked permission
-- [ ] **`P3-03` ย้าย Route Handlers Batch 1 (Auth/Profile/Settings/Master Data)**
+- [x] **`P3-03` ย้าย Route Handlers Batch 1 (Auth/Profile/Settings/Master Data)**
   - ย้าย `/api/account/password`, `/api/profile`, `/api/settings/{ot-rates,social-security}`, `/api/{departments,positions,employment-statuses,employment-types,leave-types}`
   - สลับ Path กลุ่มนี้ใน Gateway → `hrm-core-api` และทดสอบผ่าน
-- [ ] **`P3-04` ย้าย Route Handlers Batch 2 (Employees, Permissions, Documents)**
+- [x] **`P3-04` ย้าย Route Handlers Batch 2 (Employees, Permissions, Documents)**
   - ย้าย `/api/employees/**`, `/api/role-permissions`, `/api/user-permissions/**`, `/api/employee-documents/**`
   - สลับ Path กลุ่มนี้ใน Gateway → `hrm-core-api` และทดสอบผ่าน
-- [ ] **`P3-05` ย้าย Route Handlers Batch 3 (Leave, OT, Approvals, Work Tracking)**
+- [x] **`P3-05` ย้าย Route Handlers Batch 3 (Leave, OT, Approvals, Work Tracking)**
   - ย้าย `/api/leave/**`, `/api/ot/**`, `/api/approvals`, `/api/work/**`
   - สลับ Path กลุ่มนี้ใน Gateway → `hrm-core-api` และทดสอบผ่าน
-- [ ] **`P3-06` ย้าย Route Handlers Batch 4 (Assets, Payroll, Reports, Admin Data, Migration)**
+- [x] **`P3-06` ย้าย Route Handlers Batch 4 (Assets, Payroll, Reports, Admin Data, Migration)**
   - ย้าย `/api/asset-requests/**`, `/api/asset-agreement-templates/**`, `/api/payroll/**`, `/api/reports/**`, `/api/admin-data/**`, `/api/migration/sheets`
   - สลับ Path `/api/*` ที่เหลือ (ยกเว้น `/api/meeting/*` และ `/api/line/*`) ใน Gateway → `hrm-core-api`
 - [ ] **`P3-07` ย้าย Frontend เข้า `apps/web`**
   - ย้าย `app/` (เฉพาะ UI pages/layouts), `components/`, `styles/`, `public/`, `lib/client/`, `proxy.ts`, `next.config.mjs` เข้า `apps/web`
-- [ ] **`P3-08` ตัด DB Coupling ทั้ง 3 จุดใน `apps/web`**
+- [x] **`P3-08` ตัด DB Coupling ทั้ง 3 จุดใน `apps/web`**
   - ลบ `app/login/actions.ts` → เปลี่ยนหน้า `/login` และ `HrmShell.jsx` ใช้ `POST /api/auth/{login,logout}`
   - ปรับ `app/layout.jsx` ใช้ `GET /api/auth/me`, `GET /api/system/integrations`, `GET /api/system/ready`
   - ปรับ `requireUser` / `requirePageAccess` / `requireAdminDataPage` ใช้ `GET /api/auth/me`

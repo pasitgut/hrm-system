@@ -15,12 +15,19 @@ export function createRequestLoggerPlugin(service: string, sink?: LoggerSink) {
       };
     })
     .onAfterResponse({ as: "global" }, ({ request, set, requestId, requestStartedAt }) => {
-      const url = new URL(request.url);
+      // Bun.serve/Elysia can surface an empty request.url in listen mode;
+      // logging must never crash the process, so fall back to "" path.
+      let path = "";
+      try {
+        path = new URL(request.url).pathname;
+      } catch {
+        path = "";
+      }
       const status = typeof set.status === "number" ? set.status : 200;
       logger.info("http_request", {
         requestId,
         method: request.method,
-        path: url.pathname,
+        path,
         status,
         durationMs: Date.now() - requestStartedAt,
       });

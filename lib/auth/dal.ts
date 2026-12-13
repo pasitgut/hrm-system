@@ -15,6 +15,7 @@ import {
   verifySessionToken,
   type SessionPayload,
 } from "@/lib/auth/session";
+import { getServerSession, isCoreApiConfigured } from "@/lib/server-api";
 
 export const getCurrentUser = cache(async (): Promise<SessionPayload | null> => {
   const token = await readSessionCookie();
@@ -47,6 +48,20 @@ async function findActiveAccount(userId: string): Promise<{ role: Role; permissi
 // --- Server Components / Server Actions: redirect on failure ---
 
 export async function requireUser(): Promise<SessionPayload> {
+  // Phase 3 P3-08: when the frontend runs separately, resolve the session via
+  // hrm-core-api GET /api/auth/me (cookie forwarded, DB re-read server-side
+  // there) instead of querying `users` here. Falls back to the direct-DB path
+  // when CORE_API_URL is unset or core-api is unreachable.
+  if (isCoreApiConfigured()) {
+    const session = await getServerSession();
+    if (session.status === "ok") {
+      if (session.user.mustChangePassword) redirect("/change-password");
+      const { id: _id, employeeName: _n, employeeCode: _c, ...payload } = session.user;
+      return payload;
+    }
+    if (session.status === "unauthenticated") redirect("/login");
+  }
+
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (user.mustChangePassword) redirect("/change-password");

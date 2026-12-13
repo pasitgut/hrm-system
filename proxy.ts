@@ -1,5 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { COOKIE_NAME, verifySessionToken } from "@/lib/auth/session";
+import { DEFAULT_SESSION_COOKIE_NAME, verifySessionToken } from "@hrm/auth";
+
+// Phase 3 P3-08: proxy only verifies the JWT signature via @hrm/auth — no DB.
+// Revocation/active-account checks happen in dal (monolith) or hrm-core-api
+// GET /api/auth/me (separated frontend).
+const COOKIE_NAME = process.env.SESSION_COOKIE_NAME ?? DEFAULT_SESSION_COOKIE_NAME;
 
 const DISABLED_ASSET_PATHS = ["/api/assets", "/api/asset-loans", "/api/asset-categories"];
 
@@ -26,7 +31,9 @@ export async function proxy(request: NextRequest) {
 
   const isLoginPath = pathname === "/login";
   const sessionToken = request.cookies.get(COOKIE_NAME)?.value;
-  const session = sessionToken ? await verifySessionToken(sessionToken) : null;
+  const session = sessionToken
+    ? await verifySessionToken(sessionToken, process.env.JWT_SECRET ?? "")
+    : null;
   const isAuthenticated = session !== null;
   const mustChangePassword = session?.mustChangePassword === true;
   const canChangePassword = pathname === "/change-password" || pathname === "/api/account/password";

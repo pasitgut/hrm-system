@@ -1,25 +1,14 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, resetDb } from "@/tests/setup/db";
 import { createUser } from "@/tests/setup/factories";
 import { verifySessionToken } from "@/lib/auth/session";
+import { POST } from "@/app/api/auth/login/route";
 
-const { setCookie } = vi.hoisted(() => ({ setCookie: vi.fn() }));
-
-vi.mock("next/headers", () => ({
-  cookies: async () => ({ set: setCookie }),
-}));
-
-vi.mock("next/navigation", () => ({
-  redirect: (destination: string) => { throw new Error(`NEXT_REDIRECT:${destination}`); },
-}));
-
-import { loginAction } from "@/app/login/actions";
-
-beforeEach(async () => {
-  setCookie.mockClear();
-  await resetDb();
-});
-
+// Phase 3 P3-08: first-login flow now goes through POST /api/auth/login
+// (replacing the loginAction Server Action). The response flags
+// mustChangePassword so the client routes to /change-password.
+beforeEach(resetDb);
 afterAll(closeDb);
 
 describe("first login", () => {
@@ -29,14 +18,23 @@ describe("first login", () => {
       plainPassword: "2604",
       mustChangePassword: true,
     });
-    const form = new FormData();
-    form.set("identifier", user.email);
-    form.set("password", plainPassword);
 
-    await expect(loginAction({ error: null }, form)).rejects.toThrow("NEXT_REDIRECT:/change-password");
+    const response = await POST(
+      new NextRequest("http://localhost/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ identifier: user.email, password: plainPassword }),
+      }),
+    );
 
-    expect(setCookie).toHaveBeenCalledOnce();
-    const token = setCookie.mock.calls[0][1];
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.mustChangePassword).toBe(true);
+    expect(body.user.mustChangePassword).toBe(true);
+
+    const cookie = response.headers.get("set-cookie") ?? "";
+    const token = cookie.match(/hrm_session=([^;]+)/)?.[1] ?? "";
+    expect(token).toBeTruthy();
     await expect(verifySessionToken(token)).resolves.toMatchObject({
       sub: user.id,
       mustChangePassword: true,

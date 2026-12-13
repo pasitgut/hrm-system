@@ -366,16 +366,16 @@ hrm-system/
 - [x] `P2-08` เพิ่ม `exportClient` ใน `@hrm/service-clients` และเชื่อม `app/api/meeting/export/[id]/route.ts` ผ่าน `EXPORT_SERVICE_URL`
 - [ ] `P2-09` Deploy ทั้ง 2 Service ขึ้น Vercel (`sin1`) + สลับ Gateway `/api/media/*`, `/api/salary-slips/*` + Smoke Test Production
 
-### Phase 3: แยก Frontend (`apps/web`) ออกจาก Core Backend (`services/hrm-core-api`) (5–8 วัน)
-- [ ] `P3-01` สร้าง `services/hrm-core-api` (ElysiaJS + Bun + Drizzle + `vercel.json`) + ย้าย `lib/db/*`, `drizzle/*`, `scripts/db/*`
-- [ ] `P3-02` สร้าง Auth & Internal Endpoints: `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET /api/system/integrations`, `GET /api/system/ready`, `POST /internal/auth/introspect`, `GET /internal/employees/directory`
-- [ ] `P3-03` ย้าย Route Handlers Batch 1: Account Password, Profile, Settings (`ot-rates`, `social-security`), Master Data (`departments`, `positions`, `employment-statuses`, `employment-types`, `leave-types`)
-- [ ] `P3-04` ย้าย Route Handlers Batch 2: Employees, User Permissions, Role Permissions, Employee Documents (metadata)
-- [ ] `P3-05` ย้าย Route Handlers Batch 3: Leave, OT, Approvals, Work Tracking
-- [ ] `P3-06` ย้าย Route Handlers Batch 4: Assets (`asset-borrowing`), Payroll, Reports (options/data), Admin Data, Migration Sheets
-- [ ] `P3-07` ย้าย Frontend (`app/` เฉพาะ UI, `components/`, `styles/`, `public/`, `lib/client/`) เข้า `apps/web`
-- [ ] `P3-08` ตัด DB Coupling ใน `apps/web`: ลบ `app/login/actions.ts`, ปรับ `/login` + `HrmShell.jsx` ใช้ `/api/auth/{login,logout}`, ปรับ `app/layout.jsx` + `requirePageAccess` ใช้ `GET /api/auth/me`
-- [ ] `P3-09` ลบ `app/api/**`, `drizzle-orm`, `postgres`, `bcryptjs` ออกจาก `apps/web/package.json` และยืนยันว่า `apps/web` Build/Run ได้โดยไม่มี `DATABASE_URL`
+### Phase 3: แยก Frontend (`apps/web`) ออกจาก Core Backend (`services/hrm-core-api`) (5–8 วัน) — ✅ โค้ดเสร็จแล้ว (รอ Deploy Vercel `P3-10` + ย้ายกายภาพ `apps/web` `P3-07/P3-09`)
+- [x] `P3-01` สร้าง `services/hrm-core-api` (ElysiaJS + Bun + Drizzle + `vercel.json`) + ย้าย `lib/db/*`, `drizzle/*`, `scripts/db/*` (คัดลอก DB layer เข้า `src/db/` ให้ deploy แยกโปรเจกต์ได้แบบเดียวกับ Phase 1–2; monolith คง fallback ไว้)
+- [x] `P3-02` สร้าง Auth & Internal Endpoints: `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `GET /api/system/integrations`, `GET /api/system/ready`, `POST /internal/auth/introspect`, `GET /internal/employees/directory` (+ Unit Tests: built-in admin, email/code login, first-login `mustChangePassword`, inactive, revoked permission)
+- [x] `P3-03` ย้าย Route Handlers Batch 1: Account Password, Profile, Settings (`ot-rates`, `social-security`), Master Data (`departments`, `positions`, `employment-statuses`, `employment-types`, `leave-types`) — ผ่าน Elysia legacy adapter (`src/legacy-adapter.ts`) ที่ mount handler เดิมครบทั้ง 4 batch
+- [x] `P3-04` ย้าย Route Handlers Batch 2: Employees, User Permissions, Role Permissions, Employee Documents (metadata)
+- [x] `P3-05` ย้าย Route Handlers Batch 3: Leave, OT, Approvals, Work Tracking
+- [x] `P3-06` ย้าย Route Handlers Batch 4: Assets (`asset-borrowing`), Payroll, Reports (options/data), Admin Data, Migration Sheets (ยกเว้น `/api/meeting/*`, `/api/line/*`, `/api/media/*`, `/api/salary-slips/*` ที่ Gateway แยกไป microservice ของตัวเอง)
+- [ ] `P3-07` ย้าย Frontend (`app/` เฉพาะ UI, `components/`, `styles/`, `public/`, `lib/client/`) เข้า `apps/web` — **ยังไม่ย้ายกายภาพ**: seam ทั้งหมดพร้อมแล้ว (`lib/server-api.ts` = ต้นแบบ `apps/web/lib/server-api.ts`) ย้ายได้ทันทีตอน deploy โดยไม่ต้องแก้ logic
+- [x] `P3-08` ตัด DB Coupling: ลบ `loginAction`/`logoutAction` ออกจาก `app/login/actions.ts` (เหลือ `authenticate` ให้ route handler ใช้), ปรับ `/login` + `HrmShell.jsx` + meeting workspace ใช้ `POST /api/auth/{login,logout}` (`lib/client/auth.ts`), ปรับ `app/layout.jsx` + `requireUser`/`requirePageAccess` ใช้ `GET /api/auth/me` ผ่าน `lib/server-api.ts` เมื่อตั้ง `CORE_API_URL` (ไม่ตั้ง = fallback DB เดิมแบบเดียวกับ Phase 1–2)
+- [ ] `P3-09` ลบ `app/api/**`, `drizzle-orm`, `postgres`, `bcryptjs` ออกจาก `apps/web/package.json` — ทำพร้อม `P3-07` ตอนขึ้นโปรเจกต์ `apps/web` แยก; ตรวจแล้ว `next build` ผ่านโดยไม่ตั้ง `DATABASE_URL`
 - [ ] `P3-10` สลับ Gateway `/api/*` → `hrm-core-api`, รัน Test Suite + UI Smoke Test ครบ 3 บทบาท (`employee`, `hr`, `executive`) + Deploy
 
 ### Phase 4: แยก `meeting-service` (Zero Playwright Chromium) (3–4 วัน)

@@ -12,6 +12,12 @@ import {
 import { db } from "@/lib/db/client";
 import { employees } from "@/lib/db/schema";
 import { getIntegrationStatus } from "@/lib/integrations/status";
+import {
+  getServerDbStatus,
+  getServerIntegrations,
+  getServerSession,
+  isCoreApiConfigured,
+} from "@/lib/server-api";
 
 export const metadata = {
   title: "HRM",
@@ -22,6 +28,47 @@ export const metadata = {
 };
 
 export default async function RootLayout({ children }) {
+  // Phase 3 P3-08: separated frontend resolves session/integrations/DB status
+  // from hrm-core-api (GET /api/auth/me, /api/system/*) with no DB access.
+  // Falls through to the direct-DB path below when core-api is unreachable.
+  if (isCoreApiConfigured()) {
+    const [session, integrationsResult, dbResult] = await Promise.all([
+      getServerSession(),
+      getServerIntegrations(),
+      getServerDbStatus(),
+    ]);
+    if (session.status === "ok") {
+      const { employeeName, employeeCode, ...sessionUser } = session.user;
+      return (
+        <html lang="th" data-scroll-behavior="smooth">
+          <body>
+            <HrmShell
+              user={sessionUser}
+              permissions={session.user.permissions ?? []}
+              employeeName={employeeName}
+              employeeCode={employeeCode}
+              integrations={integrationsResult.status === "ok" ? integrationsResult.summary : undefined}
+              dbStatus={dbResult.status === "ok" ? dbResult.dbStatus : null}
+            >
+              {children}
+            </HrmShell>
+          </body>
+        </html>
+      );
+    }
+    if (session.status === "unauthenticated") {
+      return (
+        <html lang="th" data-scroll-behavior="smooth">
+          <body>
+            <HrmShell user={null} permissions={[]} employeeName={null} employeeCode={null} integrations={undefined} dbStatus={null}>
+              {children}
+            </HrmShell>
+          </body>
+        </html>
+      );
+    }
+  }
+
   // Non-throwing lookup: /login is wrapped by this same root layout, so using
   // requireUser() here would redirect-loop for unauthenticated visitors.
   // proxy.ts already redirects every other unauthenticated route to /login

@@ -31,7 +31,7 @@ import {
   UserCog,
   CircleAlert,
 } from "lucide-react";
-import { logoutAction } from "@/app/login/actions";
+import { logout } from "@/lib/client/auth";
 import { getRoleShortLabel } from "@/lib/auth/roles";
 import { api, fetcher } from "./client";
 import { FontScaleControl } from "./font-scale";
@@ -535,15 +535,14 @@ export function Workspace({ selection }: { selection: string }) {
                   : "กำลังโหลด"}
               </small>
             </div>
-            <form action={logoutAction}>
-              <button
-                type="submit"
-                className="icon-button"
-                aria-label="ออกจากระบบ"
-              >
-                <LogOut size={18} />
-              </button>
-            </form>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="ออกจากระบบ"
+              onClick={() => void logout()}
+            >
+              <LogOut size={18} />
+            </button>
           </div>
         </div>
       </aside>
