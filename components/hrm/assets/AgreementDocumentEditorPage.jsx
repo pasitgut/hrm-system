@@ -165,7 +165,7 @@ export default function AgreementDocumentEditorPage({ requestId }) {
             <div className="border-b border-border pb-4">
               <p className="text-xs font-medium text-muted-foreground">ผู้ยืม</p>
               <h1 className="mt-1 text-base font-semibold text-foreground">{item.employeeName}</h1>
-              <p className="mt-1 text-xs text-muted-foreground">รหัส {item.employeeCode} · {item.position || "ไม่ระบุตำแหน่ง"}</p>
+              <p className="mt-1 text-xs text-muted-foreground">รหัส {item.employeeCode || "-"} · {item.position || "ไม่ระบุตำแหน่ง"}</p>
               <p className="mt-1 text-xs text-muted-foreground">{item.department || "ไม่ระบุแผนก"}</p>
             </div>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-4 border-b border-border py-4 text-xs">

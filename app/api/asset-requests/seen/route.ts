@@ -25,10 +25,12 @@ export const POST = withApiAuth(async (request: NextRequest) => {
   const ids = (body as { ids: unknown[] }).ids;
   if (ids.length > 200 || !ids.every((id) => typeof id === "string")) return jsonError(400, "Invalid request ids");
   if (isSystemAdminSession(user)) return NextResponse.json({ ok: true });
-  const [employee] = await db.select({ code: employees.code }).from(employees).where(eq(employees.id, user.employeeId));
+  const [employee] = await db.select({ id: employees.id }).from(employees).where(eq(employees.id, user.employeeId));
   if (!employee) return jsonError(404, "Employee not found");
   const repository = new DrizzleAssetRepository(user.employeeId);
-  const visible = canViewCompanyAssetRequests(user.permissions) ? await repository.listAll() : await repository.listForEmployee(employee.code);
+  const visible = canViewCompanyAssetRequests(user.permissions)
+    ? await repository.listAll()
+    : await repository.listForEmployeeId(user.employeeId);
   const visibleIds = new Set(visible.map((item) => item.id));
   if (!ids.every((id) => visibleIds.has(id as string))) return jsonError(403, "Forbidden");
   await repository.markSeen(ids as string[]);

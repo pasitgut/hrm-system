@@ -247,7 +247,7 @@ export default function ReportsModule() {
   const selectedEmployeeCount = selectedEmployeeIds.length;
   const visibleEmployees = employees.filter((employee) => {
     const term = employeeSearch.trim().toLocaleLowerCase("th");
-    return !term || `${employee.code} ${employee.name} ${employee.departmentName}`.toLocaleLowerCase("th").includes(term);
+    return !term || `${employee.code || ""} ${employee.name} ${employee.departmentName}`.toLocaleLowerCase("th").includes(term);
   });
   const duplicateSortFields = new Set(sortRules.map((rule) => rule.field)).size !== sortRules.length;
   const sortRulesInvalid = sortRules.length > 4 || duplicateSortFields;
@@ -574,14 +574,14 @@ export default function ReportsModule() {
                     <label key={employee.id} htmlFor={checkboxId} className="flex min-h-10 cursor-pointer items-center gap-2.5 border-b border-border px-3 py-2 last:border-0">
                       <Checkbox
                         id={checkboxId}
-                        aria-label={`${employee.code} ${employee.name}`}
+                        aria-label={employee.code ? `${employee.code} ${employee.name}` : employee.name}
                         isSelected={selectedEmployeeIds.includes(employee.id)}
                         isDisabled={!canViewCompany}
                         onChange={(checked) => toggleEmployee(employee.id, checked)}
                       />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-xs font-medium text-foreground">{employee.name}</span>
-                        <span className="block truncate text-[11px] text-muted-foreground">{employee.code} · {employee.departmentName}</span>
+                        <span className="block truncate text-[11px] text-muted-foreground">{employee.code ? `${employee.code} · ` : ""}{employee.departmentName}</span>
                       </span>
                     </label>
                   );
@@ -591,7 +591,7 @@ export default function ReportsModule() {
               </div>
               {selectedEmployees.length ? (
                 <p className="text-[11px] leading-4 text-muted-foreground" aria-live="polite">
-                  เลือกแล้ว {selectedEmployeeCount} คน · {selectedEmployees.map((employee) => employee.code).join(", ")}
+                  เลือกแล้ว {selectedEmployeeCount} คน · {selectedEmployees.map((employee) => employee.code || employee.name).join(", ")}
                 </p>
               ) : null}
               {selectionError ? <p role="alert" className="text-xs text-status-danger">{selectionError}</p> : null}

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireApiUser, withApiAuth } from "@/lib/auth/dal";
 import { canManageEmployeeCompensation, canViewEmployeeCompensation } from "@/lib/auth/rolePermissionAccess";
-import { canOffboardEmployees, canUpdateEmployeeProfiles, canViewEmployeeProfiles } from "@/lib/auth/permissions";
+import { canManageUserPermissions, canOffboardEmployees, canUpdateEmployeeProfiles, canViewEmployeeProfiles } from "@/lib/auth/permissions";
 import {
   EMPLOYEE_COMPENSATION_FIELDS,
   employeeLifecycleResponse,
@@ -42,18 +42,26 @@ export const PATCH = withApiAuth(async (request: NextRequest, context: RouteCont
   }
 
   if (typeof body !== "object" || body === null || Array.isArray(body)) return jsonError(400, "Invalid request body");
-  const fields = Object.keys(body);
-  const includesCompensation = EMPLOYEE_COMPENSATION_FIELDS.some((field) => field in body);
-  const includesProfile = fields.some((field) => !EMPLOYEE_COMPENSATION_FIELDS.includes(field as (typeof EMPLOYEE_COMPENSATION_FIELDS)[number]));
+  const payload = body as Record<string, unknown>;
+  const fields = Object.keys(payload);
+  const canAssignRole = canManageUserPermissions(user.permissions);
+  const includesRole = "role" in payload && payload.role !== undefined && payload.role !== null && payload.role !== "";
+  const includesCompensation = EMPLOYEE_COMPENSATION_FIELDS.some((field) => field in payload);
+  const includesProfile = fields.some((field) =>
+    field !== "role" && !EMPLOYEE_COMPENSATION_FIELDS.includes(field as (typeof EMPLOYEE_COMPENSATION_FIELDS)[number]),
+  );
+  if (includesRole && !canAssignRole) {
+    return jsonError(403, "User permission management access required to change role");
+  }
   if (includesCompensation && !canManageEmployeeCompensation(user)) {
     return jsonError(403, "Compensation management permission required");
   }
   if (includesProfile && !canUpdateEmployeeProfiles(user.permissions)) {
     return jsonError(403, "Employee profile update permission required");
   }
-  if (!includesCompensation && !includesProfile) return jsonError(400, "No employee fields were provided");
+  if (!includesCompensation && !includesProfile && !includesRole) return jsonError(400, "No employee fields were provided");
 
-  return employeeLifecycleResponse(await updateEmployee(id, body), 200, canViewEmployeeCompensation(user));
+  return employeeLifecycleResponse(await updateEmployee(id, payload, { canAssignRole }), 200, canViewEmployeeCompensation(user));
 });
 
 // DELETE offboards through the shared lifecycle operation.

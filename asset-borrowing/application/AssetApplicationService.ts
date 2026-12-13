@@ -5,6 +5,7 @@ import {
   agreementParticipantForSignatureBox,
   canTransitionAssetStatus,
   canSignAgreementAsEmployee,
+  isSameEmployeeIdentity,
   nextAgreementStatus,
   parseAssetItems,
   serializeAssetItems,
@@ -23,8 +24,8 @@ import { AssetApplicationError } from './AssetApplicationError';
 import type { AssetRepository } from './ports';
 
 export type AssetBorrowRequestSubmission = {
-  borrowers: readonly Pick<AssetRequest, 'employeeName' | 'employeeCode' | 'department' | 'position'>[];
-  requestedBy: { name: string; employeeCode: string };
+  borrowers: readonly (Pick<AssetRequest, 'employeeName' | 'employeeCode' | 'department' | 'position'> & { employeeId?: string })[];
+  requestedBy: { employeeId?: string; name: string; employeeCode: string };
   fromDate: Date;
   toDate: Date | null;
   items: readonly AssetItem[];
@@ -51,7 +52,7 @@ export class AssetApplicationService {
 
   async submitBorrowRequests(input: AssetBorrowRequestSubmission): Promise<AssetRequest[]> {
     if (input.borrowers.length === 0) throw new AssetApplicationError('กรุณาเลือกพนักงานอย่างน้อย 1 คน');
-    if (!input.requestedBy.name.trim() || !input.requestedBy.employeeCode.trim()) {
+    if (!input.requestedBy.name.trim() || (!input.requestedBy.employeeId && !input.requestedBy.employeeCode.trim())) {
       throw new AssetApplicationError('ไม่พบข้อมูลผู้ส่งคำขอ');
     }
     if (input.toDate && input.toDate < input.fromDate) {
@@ -60,7 +61,15 @@ export class AssetApplicationService {
 
     const items = serializeAssetItems(input.items);
     if (input.flow === 'self-service') {
-      if (input.borrowers.length !== 1 || input.borrowers[0]?.employeeCode.trim().toLowerCase() !== input.requestedBy.employeeCode.trim().toLowerCase()) {
+      const firstBorrower = input.borrowers[0];
+      if (
+        input.borrowers.length !== 1 ||
+        !firstBorrower ||
+        !isSameEmployeeIdentity(
+          { employeeId: input.requestedBy.employeeId, employeeCode: input.requestedBy.employeeCode },
+          { employeeId: firstBorrower.employeeId, employeeCode: firstBorrower.employeeCode },
+        )
+      ) {
         throw new AssetApplicationError('พนักงานส่งคำขอได้เฉพาะทรัพย์สินของตนเอง');
       }
       if (!input.borrowerSignature.trim()) throw new AssetApplicationError('กรุณาลงลายเซ็นผู้ยืม');
@@ -70,6 +79,7 @@ export class AssetApplicationService {
     const requests = input.borrowers.map((borrower): AssetCreateInput => {
       const common = {
         id: globalThis.crypto?.randomUUID?.() ?? `AS-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        ...(borrower.employeeId ? { borrowerEmployeeId: borrower.employeeId } : {}),
         formDate,
         employeeName: borrower.employeeName,
         department: borrower.department,
@@ -155,14 +165,24 @@ export class AssetApplicationService {
     signer: 'employee' | 'handover' | 'admin';
     signatureData: string;
     actorName: string;
+    actorEmployeeId?: string | null;
     actorEmployeeCode: string;
     actorIsAdmin: boolean;
     actorCanManageRequests: boolean;
     storeSignature: (data: string) => Promise<string>;
   }): Promise<AssetAgreement> {
     if (input.signer === 'employee') {
-      const ownsEntry = input.actorEmployeeCode.trim().toLowerCase() === input.entry.employeeCode.trim().toLowerCase();
-      if (!ownsEntry || !canSignAgreementAsEmployee(input.actorIsAdmin, input.actorEmployeeCode, input.entry.employeeCode)) {
+      const ownsEntry = isSameEmployeeIdentity(
+        { employeeId: input.actorEmployeeId, employeeCode: input.actorEmployeeCode },
+        { employeeId: input.entry.borrowerEmployeeId, employeeCode: input.entry.employeeCode },
+      );
+      if (!ownsEntry || !canSignAgreementAsEmployee(
+        input.actorIsAdmin,
+        input.actorEmployeeCode,
+        input.entry.employeeCode,
+        input.actorEmployeeId,
+        input.entry.borrowerEmployeeId,
+      )) {
         throw new AssetApplicationError('ผู้ยืมสามารถลงชื่อได้เฉพาะ Agreement ของตัวเอง');
       }
     }
@@ -206,12 +226,16 @@ export class AssetApplicationService {
     signer: 'employee' | 'admin';
     signatureData: string;
     actorName: string;
+    actorEmployeeId?: string | null;
     actorEmployeeCode: string;
     actorCanManageRequests: boolean;
     storeSignature: (data: string) => Promise<string>;
   }): Promise<AssetAgreement> {
     if (input.entry.status !== 'returnPending') throw new AssetApplicationError('รายการนี้ยังไม่อยู่ในขั้นตอนรอเซ็นคืน');
-    if (input.signer === 'employee' && input.actorEmployeeCode.trim().toLowerCase() !== input.entry.employeeCode.trim().toLowerCase()) {
+    if (input.signer === 'employee' && !isSameEmployeeIdentity(
+      { employeeId: input.actorEmployeeId, employeeCode: input.actorEmployeeCode },
+      { employeeId: input.entry.borrowerEmployeeId, employeeCode: input.entry.employeeCode },
+    )) {
       throw new AssetApplicationError('ผู้ยืมสามารถลงชื่อคืนได้เฉพาะรายการของตัวเอง');
     }
     if (input.signer === 'admin' && !input.actorCanManageRequests) {

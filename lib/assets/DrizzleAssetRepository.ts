@@ -264,8 +264,16 @@ export class DrizzleAssetRepository implements AssetRepository {
   }
 
   async listForEmployee(employeeCode: string): Promise<AssetRequest[]> {
+    if (!employeeCode.trim()) return [];
     const rows = await db.select({ id: assetRequests.id }).from(assetRequests)
       .where(and(isNull(assetRequests.deletedAt), sql`lower(btrim(${assetRequests.borrowerEmployeeCode})) = lower(btrim(${employeeCode}))`))
+      .orderBy(desc(assetRequests.formDate));
+    return this.hydrateMany(rows.map((row) => row.id));
+  }
+
+  async listForEmployeeId(employeeId: string): Promise<AssetRequest[]> {
+    const rows = await db.select({ id: assetRequests.id }).from(assetRequests)
+      .where(and(isNull(assetRequests.deletedAt), eq(assetRequests.borrowerEmployeeId, employeeId)))
       .orderBy(desc(assetRequests.formDate));
     return this.hydrateMany(rows.map((row) => row.id));
   }
@@ -295,10 +303,13 @@ export class DrizzleAssetRepository implements AssetRepository {
         const items = parseAssetItems(input.items);
         const agreementId = input.agreement ? globalThis.crypto.randomUUID() : null;
         if (input.agreement && agreementId) await writeAgreement(tx, agreementId, input.agreement, this.actorEmployeeId, this.actorDisplayName);
+        const borrowerEmployeeId = input.borrowerEmployeeId
+          ? await this.borrowerIdById(tx, input.borrowerEmployeeId)
+          : await this.borrowerIdByCode(tx, input.employeeCode);
         await tx.insert(assetRequests).values({
           id: input.id,
           agreementId,
-          borrowerEmployeeId: await this.borrowerIdByCode(tx, input.employeeCode),
+          borrowerEmployeeId,
           borrowerEmployeeCode: input.employeeCode,
           borrowerName: input.employeeName,
           borrowerDepartment: input.department,
@@ -471,10 +482,18 @@ export class DrizzleAssetRepository implements AssetRepository {
     });
   }
 
+  private async borrowerIdById(tx: AssetTransaction, employeeId: string): Promise<string> {
+    const [employee] = await tx.select({ id: employees.id }).from(employees)
+      .where(and(eq(employees.id, employeeId), isNull(employees.deletedAt)));
+    if (!employee) throw new AssetRepositoryError("ไม่พบข้อมูลผู้ยืมในฐานข้อมูล");
+    return employee.id;
+  }
+
   private async borrowerIdByCode(tx: AssetTransaction, employeeCode: string): Promise<string> {
+    if (!employeeCode.trim()) throw new AssetRepositoryError("ไม่พบข้อมูลผู้ยืมในฐานข้อมูล");
     const [employee] = await tx.select({ id: employees.id }).from(employees)
       .where(and(eq(employees.code, employeeCode), isNull(employees.deletedAt)));
-      if (!employee) throw new AssetRepositoryError("ไม่พบข้อมูลผู้ยืมในฐานข้อมูล");
+    if (!employee) throw new AssetRepositoryError("ไม่พบข้อมูลผู้ยืมในฐานข้อมูล");
     return employee.id;
   }
 
@@ -522,6 +541,7 @@ export class DrizzleAssetRepository implements AssetRepository {
       const request = assetRequestSchema.parse({
         id: row.id,
         agreementId: row.agreementId,
+        borrowerEmployeeId: row.borrowerEmployeeId,
         formDate: row.formDate,
         employeeName: row.borrowerName,
         department: row.borrowerDepartment,

@@ -38,7 +38,7 @@ export async function listOtReportEmployees() {
   }
   return rows.map((row) => ({
     id: row.id,
-    code: row.code,
+    code: row.code ?? "",
     name: `${row.firstName} ${row.lastName}`.trim(),
     departmentName: row.departmentName ?? "ไม่ระบุแผนก",
   }));
@@ -60,7 +60,7 @@ export async function getOwnOtReportEmployee(employeeId: string) {
   if (!row) return null;
   return {
     id: row.id,
-    code: row.code,
+    code: row.code ?? "",
     name: `${row.firstName} ${row.lastName}`.trim(),
     departmentName: row.departmentName ?? "ไม่ระบุแผนก",
   };
@@ -138,6 +138,7 @@ export async function createOtReportModel(input: OtReportExportInput, scope: "co
   const weeklyHolidaysByEmployee = new Map(employeeRows.map((employee) => [employee.id, employee.weeklyHolidays]));
   const reportEmployees: OtReportEmployee[] = employeeRows.map(({ weeklyHolidays: _weeklyHolidays, ...employee }) => ({
     ...employee,
+    code: employee.code ?? "",
     departmentName: employee.departmentName ?? "ไม่ระบุแผนก",
     positionName: employee.positionName ?? "ไม่ระบุตำแหน่ง",
   }));

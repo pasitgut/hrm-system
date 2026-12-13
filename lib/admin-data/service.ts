@@ -114,6 +114,11 @@ function parseOptionalText(value: unknown): string | null {
   return trimmed || null;
 }
 
+function formatAdminEmployeeDisplay(code: string | null | undefined, firstName: string, lastName: string, suffix = ""): string {
+  const fullName = `${firstName} ${lastName}`.trim();
+  return `${code ? `${code} · ` : ""}${fullName}${suffix}`;
+}
+
 function parseRequiredDate(value: unknown, label: string): string {
   if (typeof value !== "string" || !DATE_REGEX.test(value.trim())) {
     throw new AdminDataError(400, `${label}ต้องอยู่ในรูปแบบ YYYY-MM-DD`);
@@ -288,7 +293,7 @@ export async function listAdminResources() {
     lookups: {
       employees: employeeLookups.map((emp) => ({
         value: emp.id,
-        label: `${emp.code} · ${emp.firstName} ${emp.lastName}${emp.deletedAt ? " (พ้นสภาพ)" : ""}`,
+        label: formatAdminEmployeeDisplay(emp.code, emp.firstName, emp.lastName, emp.deletedAt ? " (พ้นสภาพ)" : ""),
       })),
       departments: departmentLookups.map((item) => ({ value: String(item.id), label: item.name })),
       positions: positionLookups.map((item) => ({ value: String(item.id), label: item.name })),
@@ -418,7 +423,7 @@ export async function listAdminRows(
         rows: rows.map((row) => ({
           id: row.id,
           employeeId: row.employeeId,
-          employeeDisplay: `${row.employeeCode} · ${row.employeeFirstName} ${row.employeeLastName}`,
+          employeeDisplay: formatAdminEmployeeDisplay(row.employeeCode, row.employeeFirstName, row.employeeLastName),
           email: row.email,
           role: normalizeRole(row.role),
           roleLabel: ROLE_META[normalizeRole(row.role)].label,
@@ -473,7 +478,7 @@ export async function listAdminRows(
         rows: rows.map((row) => ({
           id: row.id,
           employeeId: row.employeeId,
-          employeeDisplay: `${row.employeeCode} · ${row.employeeFirstName} ${row.employeeLastName}`,
+          employeeDisplay: formatAdminEmployeeDisplay(row.employeeCode, row.employeeFirstName, row.employeeLastName),
           startAt: formatBangkokDateTimeInput(row.startAt),
           startAtDisplay: formatBangkokDateTimeDisplay(row.startAt),
           endAt: formatBangkokDateTimeInput(row.endAt),
@@ -535,7 +540,7 @@ export async function listAdminRows(
         rows: rows.map((row) => ({
           id: row.id,
           employeeId: row.employeeId,
-          employeeDisplay: `${row.employeeCode} · ${row.employeeFirstName} ${row.employeeLastName}`,
+          employeeDisplay: formatAdminEmployeeDisplay(row.employeeCode, row.employeeFirstName, row.employeeLastName),
           leaveTypeCode: row.leaveTypeCode,
           leaveTypeName: row.leaveTypeName,
           startOn: row.startOn,
@@ -710,7 +715,7 @@ export async function listAdminRows(
       return {
         rows: rows.map((row) => ({
           id: row.id,
-          employeeDisplay: `${row.employeeCode} · ${row.employeeFirstName} ${row.employeeLastName}`,
+          employeeDisplay: formatAdminEmployeeDisplay(row.employeeCode, row.employeeFirstName, row.employeeLastName),
           fileName: row.fileName,
           mimeType: row.mimeType,
           fileSize: row.fileSize,
@@ -834,7 +839,7 @@ export async function listAdminRows(
       return {
         rows: rows.map((row) => ({
           id: row.id,
-          employeeDisplay: `${row.employeeCode} · ${row.employeeFirstName} ${row.employeeLastName}`,
+          employeeDisplay: formatAdminEmployeeDisplay(row.employeeCode, row.employeeFirstName, row.employeeLastName),
           title: row.title,
           status: row.status,
           startOn: row.startOn,
@@ -913,9 +918,13 @@ async function fetchSingleAdminRow(tableKey: AdminTableKey, id: string): Promise
   if (!found) {
     // Fallback direct search if > 100 rows exist
     if (tableKey === "employees") {
-      const [emp] = await db.select({ code: employees.code }).from(employees).where(eq(employees.id, id)).limit(1);
+      const [emp] = await db
+        .select({ code: employees.code, firstName: employees.firstName })
+        .from(employees)
+        .where(eq(employees.id, id))
+        .limit(1);
       if (emp) {
-        const res = await listAdminRows(tableKey, { search: emp.code, page: 1, pageSize: 100 });
+        const res = await listAdminRows(tableKey, { search: emp.code ?? emp.firstName, page: 1, pageSize: 100 });
         const exact = res.rows.find((row) => String(row[pk]) === id);
         if (exact) return exact;
       }
@@ -937,8 +946,8 @@ export async function createAdminRow(
   try {
     switch (tableKey) {
       case "employees": {
-        const code = assertNonEmptyText(payload.code, "รหัสพนักงาน");
-        if (code.length !== 4) throw new AdminDataError(400, "รหัสพนักงานต้องมี 4 ตัวอักษร/ตัวเลข");
+        const code = parseOptionalText(payload.code);
+        if (code !== null && code.length !== 4) throw new AdminDataError(400, "รหัสพนักงานต้องมี 4 ตัวอักษร/ตัวเลข");
         const firstName = assertNonEmptyText(payload.firstName, "ชื่อ");
         const lastName = assertNonEmptyText(payload.lastName, "นามสกุล");
         const startDate = parseRequiredDate(payload.startDate, "วันเริ่มงาน");
@@ -977,6 +986,17 @@ export async function createAdminRow(
         const email = assertNonEmptyText(payload.email, "อีเมล").toLowerCase();
         if (!EMAIL_REGEX.test(email)) throw new AdminDataError(400, "รูปแบบอีเมลไม่ถูกต้อง");
         if (!isRole(payload.role)) throw new AdminDataError(400, "บทบาทต้องเป็น employee, hr หรือ executive");
+        if (payload.role !== "executive") {
+          const [linkedEmployee] = await db
+            .select({ code: employees.code })
+            .from(employees)
+            .where(eq(employees.id, employeeId))
+            .limit(1);
+          if (!linkedEmployee) throw new AdminDataError(404, "ไม่พบข้อมูลพนักงานที่เลือก");
+          if (!linkedEmployee.code) {
+            throw new AdminDataError(400, "พนักงานที่ไม่ได้อยู่ในบทบาทผู้บริหารต้องมีรหัสพนักงาน 4 หลักก่อน");
+          }
+        }
         const password = typeof payload.newPassword === "string" ? payload.newPassword : "";
         if (!password.length) throw new AdminDataError(400, "กรุณาระบุรหัสผ่านสำหรับบัญชีใหม่");
         const isActive = payload.isActive === undefined ? true : parseRequiredBoolean(payload.isActive, "เปิดใช้งาน");
@@ -1146,8 +1166,18 @@ export async function updateAdminRow(
         const [existing] = await db.select().from(employees).where(eq(employees.id, id)).limit(1);
         if (!existing) throw new AdminDataError(404, "ไม่พบข้อมูลพนักงาน");
 
-        const code = assertNonEmptyText(payload.code, "รหัสพนักงาน");
-        if (code.length !== 4) throw new AdminDataError(400, "รหัสพนักงานต้องมี 4 ตัวอักษร/ตัวเลข");
+        const code = parseOptionalText(payload.code);
+        if (code !== null && code.length !== 4) throw new AdminDataError(400, "รหัสพนักงานต้องมี 4 ตัวอักษร/ตัวเลข");
+        if (code === null) {
+          const [linkedUser] = await db
+            .select({ role: users.role })
+            .from(users)
+            .where(eq(users.employeeId, id))
+            .limit(1);
+          if (linkedUser && normalizeRole(linkedUser.role) !== "executive") {
+            throw new AdminDataError(400, "พนักงานที่ไม่ได้อยู่ในบทบาทผู้บริหารต้องมีรหัสพนักงาน 4 หลัก");
+          }
+        }
         const firstName = assertNonEmptyText(payload.firstName, "ชื่อ");
         const lastName = assertNonEmptyText(payload.lastName, "นามสกุล");
         const startDate = parseRequiredDate(payload.startDate, "วันเริ่มงาน");
@@ -1211,8 +1241,20 @@ export async function updateAdminRow(
             .select({ id: users.id, permissions: users.permissions })
             .from(users)
             .where(eq(users.isActive, true));
-          const [target] = await tx.select({ id: users.id }).from(users).where(eq(users.id, id)).limit(1);
+          const [target] = await tx.select({ id: users.id, employeeId: users.employeeId }).from(users).where(eq(users.id, id)).limit(1);
           if (!target) throw new AdminDataError(404, "ไม่พบบัญชีผู้ใช้");
+
+          const nextRole = normalizeRole(payload.role);
+          if (nextRole !== "executive") {
+            const [linkedEmployee] = await tx
+              .select({ code: employees.code })
+              .from(employees)
+              .where(eq(employees.id, target.employeeId))
+              .limit(1);
+            if (!linkedEmployee?.code) {
+              throw new AdminDataError(400, "พนักงานที่ไม่ได้อยู่ในบทบาทผู้บริหารต้องมีรหัสพนักงาน 4 หลักก่อน");
+            }
+          }
 
           if (!nextIsActive && !isSystemAdminSession(actor)) {
             if (actor.sub === id) {
@@ -1573,8 +1615,8 @@ export async function getDeleteImpact(tableKey: AdminTableKey, rawId: string): P
       return {
         table: tableKey,
         id,
-        label: `${emp.code} · ${emp.firstName} ${emp.lastName}`,
-        confirmText: emp.code,
+        label: formatAdminEmployeeDisplay(emp.code, emp.firstName, emp.lastName),
+        confirmText: emp.code || `${emp.firstName} ${emp.lastName}`.trim(),
         impacts,
       };
     }

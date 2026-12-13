@@ -55,6 +55,7 @@ const SKIPPED_REASON_LABELS = {
   missing_email: "ยังไม่มีอีเมล",
   invalid_email: "รูปแบบอีเมลไม่ถูกต้อง",
   email_in_use: "อีเมลถูกใช้งานโดยบัญชีอื่นแล้ว",
+  missing_code: "ยังไม่มีรหัสพนักงาน (สร้างบัญชีพร้อมตั้งรหัสผ่านได้ในหน้าจัดการฐานข้อมูล)",
 };
 
 function fullName(user) {
@@ -138,7 +139,7 @@ export default function UserPermissionsTab({ hideHeader = false }) {
     return users.filter((user) => {
       if (roleFilter !== "all" && normalizeRole(user.role) !== roleFilter) return false;
       if (!normalizedQuery) return true;
-      return `${fullName(user)} ${user.email} ${user.employeeCode} ${getRoleShortLabel(user.role)}`
+      return `${fullName(user)} ${user.email} ${user.employeeCode || ""} ${getRoleShortLabel(user.role)}`
         .toLocaleLowerCase("th")
         .includes(normalizedQuery);
     });
@@ -329,7 +330,7 @@ export default function UserPermissionsTab({ hideHeader = false }) {
               <ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-5 text-muted-foreground">
                 {missingAccounts.missingEmailEmployees.map((emp) => (
                   <li key={emp.id}>
-                    <span className="font-medium text-foreground">{emp.code}</span> · {fullName(emp)} —{" "}
+                    {emp.code ? <><span className="font-medium text-foreground">{emp.code}</span> · </> : null}{fullName(emp)} —{" "}
                     {SKIPPED_REASON_LABELS[emp.reason] ?? "ไม่สามารถสร้างบัญชีได้"}
                   </li>
                 ))}
@@ -444,7 +445,7 @@ export default function UserPermissionsTab({ hideHeader = false }) {
                           </Badge>
                         </div>
                       </div>
-                      <span className="max-w-full truncate text-xs text-muted-foreground">{user.employeeCode} · {user.email}</span>
+                      <span className="max-w-full truncate text-xs text-muted-foreground">{user.employeeCode ? `${user.employeeCode} · ` : ""}{user.email}</span>
                     </button>
                   );
                 })}
@@ -462,7 +463,7 @@ export default function UserPermissionsTab({ hideHeader = false }) {
                           {draftMatchesRoleTemplate ? "ตามบทบาท" : "ปรับแต่งเฉพาะบุคคล"}
                         </Badge>
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground">{selected.email} · {selected.employeeCode}</p>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">{selected.email}{selected.employeeCode ? ` · ${selected.employeeCode}` : ""}</p>
                     </div>
                     <Button type="button" onClick={save} disabled={!dirty || saving}>
                       {saving ? "กำลังบันทึก…" : "บันทึกสิทธิ์"}

@@ -1,233 +1,53 @@
 import ExcelJS from "exceljs";
 import { createPdfMakeBuffer } from "@/lib/pdfmake/server";
-import { money } from "./calculate";
-import { filterAndSortPayrollRows, type PayrollReportFilterOptions } from "./exports";
-import type { Payroll, PayrollRow } from "./types";
+import {
+  buildPayrollSummarySheetModel,
+  formatSummaryNumber,
+  shouldShowDailyZero,
+  type PayrollSummarySheetModel,
+  type SummarySheetBuildOptions,
+  type SummarySheetDepartmentGroup,
+  type SummarySheetEmployeeEntry,
+  type SummarySheetTotals,
+} from "./summary-sheet-model";
+import type { Payroll } from "./types";
+
+export {
+  buildPayrollSummarySheetModel,
+  formatSummaryNumber,
+  shouldShowDailyZero,
+  type PayrollSummarySheetModel,
+  type SummarySheetBuildOptions,
+  type SummarySheetDepartmentGroup,
+  type SummarySheetEmployeeEntry,
+  type SummarySheetTotals,
+};
 
 const MONEY_FORMAT = "#,##0.00";
 
-export type SummarySheetEmployeeEntry = {
-  seq: number;
-  code: string;
-  fullName: string;
-  department: string;
-  baseSalary: number;
-  dailyRate: number;
-  workingDays: number | null;
-  dailyWageTotal: number;
-  ot1x: number;
-  ot15x: number;
-  ot2x: number;
-  housing: number;
-  phone: number;
-  license: number;
-  incomeTotal: number;
-  sso: number;
-  loan: number;
-  netPay: number;
-  remark: string;
-  isCash: boolean;
-};
-
-export type SummarySheetTotals = {
-  baseSalary: number;
-  dailyWageTotal: number;
-  ot1x: number;
-  ot15x: number;
-  ot2x: number;
-  housing: number;
-  phone: number;
-  license: number;
-  incomeTotal: number;
-  sso: number;
-  loan: number;
-  netPay: number;
-};
-
-export type SummarySheetDepartmentGroup = {
-  department: string;
-  subtotalLabel: string;
-  rows: SummarySheetEmployeeEntry[];
-  subtotal: SummarySheetTotals;
-};
-
-export type PayrollSummarySheetModel = {
-  title: string;
-  sheetName: string;
-  periodSlug: string;
-  groups: SummarySheetDepartmentGroup[];
-  grandTotalNetPay: number;
-  cashDeductedTotal: number;
-  directPayrollTotal: number;
-};
-
-function emptyTotals(): SummarySheetTotals {
-  return {
-    baseSalary: 0,
-    dailyWageTotal: 0,
-    ot1x: 0,
-    ot15x: 0,
-    ot2x: 0,
-    housing: 0,
-    phone: 0,
-    license: 0,
-    incomeTotal: 0,
-    sso: 0,
-    loan: 0,
-    netPay: 0,
-  };
-}
-
-function addTotals(acc: SummarySheetTotals, row: SummarySheetEmployeeEntry) {
-  acc.baseSalary = money(acc.baseSalary + row.baseSalary);
-  acc.dailyWageTotal = money(acc.dailyWageTotal + row.dailyWageTotal);
-  acc.ot1x = money(acc.ot1x + row.ot1x);
-  acc.ot15x = money(acc.ot15x + row.ot15x);
-  acc.ot2x = money(acc.ot2x + row.ot2x);
-  acc.housing = money(acc.housing + row.housing);
-  acc.phone = money(acc.phone + row.phone);
-  acc.license = money(acc.license + row.license);
-  acc.incomeTotal = money(acc.incomeTotal + row.incomeTotal);
-  acc.sso = money(acc.sso + row.sso);
-  acc.loan = money(acc.loan + row.loan);
-  acc.netPay = money(acc.netPay + row.netPay);
-}
-
-function formatDepartmentSubtotalLabel(dept: string): string {
-  const trimmed = dept.trim();
-  if (!trimmed || trimmed === "ไม่ระบุแผนก") return "ไม่ระบุแผนก";
-  return trimmed.startsWith("แผนก") ? trimmed : `แผนก${trimmed}`;
-}
-
-function formatDisplayName(row: PayrollRow): string {
-  const prefix = (row.prefix || "").trim();
-  const name = row.name.trim();
-  if (!prefix) return name;
-  return name.startsWith(prefix) ? name : `${prefix}${name}`;
-}
-
-function formatNumber(value: number, showZero = false): string {
-  if (!showZero && value === 0) return "";
-  return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-/**
- * Builds the grouped department payroll summary model matching the TJARUSCH_PAYROLL_YYYY-MM-01 layout.
- */
-export function buildPayrollSummarySheetModel(
-  payroll: Payroll,
-  options: PayrollReportFilterOptions = {},
-): PayrollSummarySheetModel {
-  const mm = String(payroll.month).padStart(2, "0");
-  const periodSlug = `${payroll.year}-${mm}-01`;
-  const title = `TJARUSCH_PAYROLL_${periodSlug}`;
-  const sheetName = `TJARUSCH_PAYROLL_${payroll.year}-${mm}`;
-
-  const sortedRows = filterAndSortPayrollRows(payroll.rows, options);
-  const groupedMap = new Map<string, PayrollRow[]>();
-  for (const row of sortedRows) {
-    const dept = (row.department || "").trim() || "ไม่ระบุแผนก";
-    const list = groupedMap.get(dept) ?? [];
-    list.push(row);
-    groupedMap.set(dept, list);
-  }
-
-  const orderedDepts = [...groupedMap.keys()].sort((a, b) => a.localeCompare(b, "th-TH"));
-  let seq = 0;
-  let grandTotalNetPay = 0;
-  let cashDeductedTotal = 0;
-
-  const groups: SummarySheetDepartmentGroup[] = orderedDepts.map((department) => {
-    const deptRows = groupedMap.get(department)!;
-    const subtotal = emptyTotals();
-    const entries: SummarySheetEmployeeEntry[] = deptRows.map((row) => {
-      seq += 1;
-      const isCash = row.paymentMethod === "cash";
-      const baseSalary = money(row.incomeBreakdown?.INT001 ?? row.baseSalary ?? 0);
-      const dailyRate = money(row.dailyRate ?? 0);
-      const dailyWageTotal = money(row.dailyWageTotal ?? 0);
-      const ot1x = money(row.ot1xAmount ?? 0);
-      const ot15x = money(row.weekdayOtAmount ?? 0);
-      const ot2x = money(row.holidayOtAmount ?? 0);
-      const housing = money(row.incomeBreakdown?.INT19 ?? 0);
-      const phone = money(row.incomeBreakdown?.Tel ?? 0);
-      const license = money(row.incomeBreakdown?.license ?? 0);
-      const incomeTotal = money(row.incomeTotal ?? 0);
-      const sso = money(row.deductionBreakdown?.SYS001 ?? row.socialSecurityAmount ?? 0);
-      const loan = money(row.deductionBreakdown?.DDT009 ?? 0);
-      const netPay = money(row.netPay ?? 0);
-      const remark = row.remark || (isCash ? "เงินสด" : "");
-
-      const entry: SummarySheetEmployeeEntry = {
-        seq,
-        code: row.code,
-        fullName: formatDisplayName(row),
-        department,
-        baseSalary,
-        dailyRate,
-        workingDays: row.workingDays ?? null,
-        dailyWageTotal,
-        ot1x,
-        ot15x,
-        ot2x,
-        housing,
-        phone,
-        license,
-        incomeTotal,
-        sso,
-        loan,
-        netPay,
-        remark,
-        isCash,
-      };
-      addTotals(subtotal, entry);
-      grandTotalNetPay = money(grandTotalNetPay + netPay);
-      if (isCash) cashDeductedTotal = money(cashDeductedTotal + netPay);
-      return entry;
-    });
-
-    return {
-      department,
-      subtotalLabel: formatDepartmentSubtotalLabel(department),
-      rows: entries,
-      subtotal,
-    };
-  });
-
-  return {
-    title,
-    sheetName,
-    periodSlug,
-    groups,
-    grandTotalNetPay,
-    cashDeductedTotal,
-    directPayrollTotal: money(grandTotalNetPay - cashDeductedTotal),
-  };
-}
-
 const THIN_BORDER: Partial<ExcelJS.Borders> = {
-  top: { style: "thin", color: { argb: "FF404040" } },
-  left: { style: "thin", color: { argb: "FF404040" } },
-  bottom: { style: "thin", color: { argb: "FF404040" } },
-  right: { style: "thin", color: { argb: "FF404040" } },
+  top: { style: "thin", color: { argb: "FF222222" } },
+  left: { style: "thin", color: { argb: "FF222222" } },
+  bottom: { style: "thin", color: { argb: "FF222222" } },
+  right: { style: "thin", color: { argb: "FF222222" } },
 };
 
-const NAME_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE2EFDA" } };
-const SUBTOTAL_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFD9E1F2" } };
-const YELLOW_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFF00" } };
-const OT2_MUTED_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFD9D9D9" } };
+const NAME_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFD9EAD3" } };
+const SUBTOTAL_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFCFE2F3" } };
+const YELLOW_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFC000" } };
+const OT2_MUTED_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFB7B7B7" } };
 
 /** Creates the 18-column grouped TJARUSCH_PAYROLL Excel workbook (.xlsx). */
 export function createPayrollSummarySheetWorkbook(
   payroll: Payroll,
-  options: PayrollReportFilterOptions = {},
+  options: SummarySheetBuildOptions = {},
 ): ExcelJS.Workbook {
   const model = buildPayrollSummarySheetModel(payroll, options);
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "HRM";
   const sheet = workbook.addWorksheet(model.sheetName);
 
-  const colWidths = [7, 9, 26, 13, 10, 12, 11, 10, 11, 11, 11, 11, 11, 13, 11, 12, 13, 11];
+  const colWidths = [7, 9, 26, 13, 10, 12, 11, 10, 11, 11, 11, 11, 11, 13, 12, 13, 13, 11];
   colWidths.forEach((width, idx) => {
     sheet.getColumn(idx + 1).width = width;
   });
@@ -240,11 +60,11 @@ export function createPayrollSummarySheetWorkbook(
   titleCell.alignment = { horizontal: "center", vertical: "middle" };
   sheet.getRow(1).height = 24;
 
-  // Rows 2-4: 3-tier merged headers
+  // Rows 2-4: 3-tier merged headers (N2 stays empty bordered above N3:N4 "รวมรายได้")
   const headerMerges = [
     "A2:A4", "B2:B4", "C2:C4",
     "D2:M2", "D3:D4", "E3:G3", "H3:J3", "K3:K4", "L3:L4", "M3:M4",
-    "N2:N4", "O2:P2", "O3:O4", "P3:P4", "Q2:Q4", "R2:R4",
+    "N3:N4", "O2:P2", "O3:O4", "P3:P4", "Q2:Q4", "R2:R4",
   ];
   for (const range of headerMerges) sheet.mergeCells(range);
 
@@ -265,7 +85,7 @@ export function createPayrollSummarySheetWorkbook(
     ["K3", "ค่าที่พัก"],
     ["L3", "ค่า\nโทรศัพท์"],
     ["M3", "ค่าใบกว"],
-    ["N2", "รวมรายได้"],
+    ["N3", "รวมรายได้"],
     ["O2", "รายการหัก"],
     ["O3", "ประกัน\nสังคม"],
     ["P3", "กองทุนกู้\nยืม"],
@@ -296,12 +116,12 @@ export function createPayrollSummarySheetWorkbook(
       row.height = 19;
       row.values = [
         entry.seq,
-        entry.code,
+        entry.displayCode || null,
         entry.fullName,
         entry.baseSalary || null,
         entry.dailyRate || null,
         entry.workingDays || null,
-        entry.dailyWageTotal > 0 ? entry.dailyWageTotal : (entry.dailyRate > 0 ? 0 : null),
+        entry.dailyWageTotal > 0 ? entry.dailyWageTotal : (shouldShowDailyZero(entry) ? 0 : null),
         entry.ot1x || null,
         entry.ot15x || null,
         entry.ot2x || null,
@@ -320,7 +140,7 @@ export function createPayrollSummarySheetWorkbook(
         cell.font = { name: "Tahoma", size: 9 };
         cell.border = THIN_BORDER;
         cell.alignment = {
-          horizontal: c === 1 || c === 2 || c === 18 ? "center" : c === 3 ? "left" : "right",
+          horizontal: c === 2 || c === 3 ? "left" : c === 15 ? "center" : "right",
           vertical: "middle",
         };
         if (c === 3) {
@@ -339,13 +159,13 @@ export function createPayrollSummarySheetWorkbook(
       currentRow += 1;
     }
 
-    // Department subtotal row
+    // Department subtotal row (Cols 1-3 merged, Cols 1-17 filled blue, Col 18 left white)
     const subRow = sheet.getRow(currentRow);
     subRow.height = 20;
     subRow.values = [
-      null,
-      null,
       group.subtotalLabel,
+      null,
+      null,
       group.subtotal.baseSalary,
       null,
       null,
@@ -362,12 +182,15 @@ export function createPayrollSummarySheetWorkbook(
       group.subtotal.netPay,
       null,
     ];
+    sheet.mergeCells(`A${currentRow}:C${currentRow}`);
     for (let c = 1; c <= 18; c += 1) {
       const cell = subRow.getCell(c);
       cell.font = { name: "Tahoma", size: 9, bold: true };
-      cell.fill = SUBTOTAL_FILL;
       cell.border = THIN_BORDER;
-      cell.alignment = { horizontal: c <= 3 ? "right" : "right", vertical: "middle" };
+      cell.alignment = { horizontal: "right", vertical: "middle" };
+      if (c <= 17) {
+        cell.fill = SUBTOTAL_FILL;
+      }
       if (c >= 4 && c <= 17 && c !== 5 && c !== 6) {
         cell.numFmt = MONEY_FORMAT;
       }
@@ -375,12 +198,12 @@ export function createPayrollSummarySheetWorkbook(
     currentRow += 1;
   }
 
-  // Grand summary 3 lines at bottom right (Cols N..Q)
+  // Grand summary 3 lines at bottom right (Cols O..P labels, Col Q amounts)
   const totalNetRowIdx = currentRow;
-  sheet.mergeCells(`N${totalNetRowIdx}:P${totalNetRowIdx}`);
-  sheet.getCell(`N${totalNetRowIdx}`).value = "รวมจ่ายเงินสุทธิ";
-  sheet.getCell(`N${totalNetRowIdx}`).font = { name: "Tahoma", size: 10, bold: true };
-  sheet.getCell(`N${totalNetRowIdx}`).alignment = { horizontal: "left", vertical: "middle" };
+  sheet.mergeCells(`O${totalNetRowIdx}:P${totalNetRowIdx}`);
+  sheet.getCell(`O${totalNetRowIdx}`).value = "รวมจ่ายเงินสุทธิ";
+  sheet.getCell(`O${totalNetRowIdx}`).font = { name: "Tahoma", size: 10, bold: true };
+  sheet.getCell(`O${totalNetRowIdx}`).alignment = { horizontal: "left", vertical: "middle" };
   sheet.getCell(`Q${totalNetRowIdx}`).value = model.grandTotalNetPay;
   sheet.getCell(`Q${totalNetRowIdx}`).font = { name: "Tahoma", size: 10, bold: true };
   sheet.getCell(`Q${totalNetRowIdx}`).alignment = { horizontal: "right", vertical: "middle" };
@@ -388,10 +211,10 @@ export function createPayrollSummarySheetWorkbook(
   sheet.getRow(totalNetRowIdx).height = 20;
 
   const cashRowIdx = currentRow + 1;
-  sheet.mergeCells(`N${cashRowIdx}:P${cashRowIdx}`);
-  sheet.getCell(`N${cashRowIdx}`).value = "หักยอดเงินสด,จ่ายแล้ว =";
-  sheet.getCell(`N${cashRowIdx}`).font = { name: "Tahoma", size: 10, bold: true, color: { argb: "FFCC0000" } };
-  sheet.getCell(`N${cashRowIdx}`).alignment = { horizontal: "left", vertical: "middle" };
+  sheet.mergeCells(`O${cashRowIdx}:P${cashRowIdx}`);
+  sheet.getCell(`O${cashRowIdx}`).value = "หักยอดเงินสด,จ่ายแล้ว =";
+  sheet.getCell(`O${cashRowIdx}`).font = { name: "Tahoma", size: 10, bold: true, color: { argb: "FFCC0000" } };
+  sheet.getCell(`O${cashRowIdx}`).alignment = { horizontal: "left", vertical: "middle" };
   sheet.getCell(`Q${cashRowIdx}`).value = model.cashDeductedTotal;
   sheet.getCell(`Q${cashRowIdx}`).font = { name: "Tahoma", size: 10, bold: true, color: { argb: "FFCC0000" } };
   sheet.getCell(`Q${cashRowIdx}`).alignment = { horizontal: "right", vertical: "middle" };
@@ -399,11 +222,11 @@ export function createPayrollSummarySheetWorkbook(
   sheet.getRow(cashRowIdx).height = 20;
 
   const directRowIdx = currentRow + 2;
-  sheet.mergeCells(`N${directRowIdx}:P${directRowIdx}`);
-  sheet.getCell(`N${directRowIdx}`).value = "ยอดจ่ายตรงPayroll";
+  sheet.mergeCells(`O${directRowIdx}:P${directRowIdx}`);
+  sheet.getCell(`O${directRowIdx}`).value = "ยอดจ่ายตรงPayroll";
   sheet.getCell(`Q${directRowIdx}`).value = model.directPayrollTotal;
   sheet.getCell(`Q${directRowIdx}`).numFmt = MONEY_FORMAT;
-  for (let c = 14; c <= 17; c += 1) {
+  for (let c = 15; c <= 17; c += 1) {
     const cell = sheet.getRow(directRowIdx).getCell(c);
     cell.font = { name: "Tahoma", size: 10, bold: true };
     cell.fill = YELLOW_FILL;
@@ -432,7 +255,7 @@ function pdfHeaderCell(text: string, options: Record<string, unknown> = {}) {
     text,
     bold: true,
     alignment: "center",
-    fontSize: 7,
+    fontSize: 7.2,
     ...options,
   };
 }
@@ -440,7 +263,7 @@ function pdfHeaderCell(text: string, options: Record<string, unknown> = {}) {
 function pdfCell(text: string, options: Record<string, unknown> = {}) {
   return {
     text,
-    fontSize: 7,
+    fontSize: 7.5,
     ...options,
   };
 }
@@ -448,36 +271,36 @@ function pdfCell(text: string, options: Record<string, unknown> = {}) {
 /** Builds the PDFMake definition for the 18-column grouped TJARUSCH_PAYROLL landscape A4 report. */
 export function createPayrollSummarySheetPdfDefinition(
   payroll: Payroll,
-  options: PayrollReportFilterOptions = {},
+  options: SummarySheetBuildOptions = {},
 ) {
   const model = buildPayrollSummarySheetModel(payroll, options);
 
   const headerRow1 = [
-    pdfHeaderCell("ลำดับ", { rowSpan: 3, margin: [0, 10, 0, 0] }),
-    pdfHeaderCell("รหัส", { rowSpan: 3, margin: [0, 10, 0, 0] }),
-    pdfHeaderCell("ชื่อ - นามสกุล", { rowSpan: 3, margin: [0, 10, 0, 0] }),
+    pdfHeaderCell("ลำดับ", { rowSpan: 3, margin: [0, 12, 0, 0] }),
+    pdfHeaderCell("รหัส", { rowSpan: 3, margin: [0, 12, 0, 0] }),
+    pdfHeaderCell("ชื่อ - นามสกุล", { rowSpan: 3, margin: [0, 12, 0, 0] }),
     pdfHeaderCell("รายการเงินได้", { colSpan: 10 }),
     "", "", "", "", "", "", "", "", "",
-    pdfHeaderCell("รวมรายได้", { rowSpan: 3, margin: [0, 10, 0, 0] }),
+    pdfHeaderCell("", {}),
     pdfHeaderCell("รายการหัก", { colSpan: 2 }),
     "",
-    pdfHeaderCell("จ่ายเงินสุทธิ", { rowSpan: 3, margin: [0, 10, 0, 0] }),
-    pdfHeaderCell("หมายเหตุ", { rowSpan: 3, margin: [0, 10, 0, 0] }),
+    pdfHeaderCell("จ่ายเงินสุทธิ", { rowSpan: 3, margin: [0, 12, 0, 0] }),
+    pdfHeaderCell("หมายเหตุ", { rowSpan: 3, margin: [0, 12, 0, 0] }),
   ];
 
   const headerRow2 = [
     "", "", "",
-    pdfHeaderCell("เงินเดือน", { rowSpan: 2, margin: [0, 6, 0, 0] }),
+    pdfHeaderCell("เงินเดือน", { rowSpan: 2, margin: [0, 7, 0, 0] }),
     pdfHeaderCell("ค่าแรงรายวัน", { colSpan: 3 }),
     "", "",
     pdfHeaderCell("ค่าล่วงเวลา OT", { colSpan: 3 }),
     "", "",
-    pdfHeaderCell("ค่าที่พัก", { rowSpan: 2, margin: [0, 6, 0, 0] }),
-    pdfHeaderCell("ค่า\nโทรศัพท์", { rowSpan: 2, margin: [0, 2, 0, 0] }),
-    pdfHeaderCell("ค่าใบกว", { rowSpan: 2, margin: [0, 6, 0, 0] }),
-    "",
-    pdfHeaderCell("ประกัน\nสังคม", { rowSpan: 2, margin: [0, 2, 0, 0] }),
-    pdfHeaderCell("กองทุนกู้\nยืม", { rowSpan: 2, margin: [0, 2, 0, 0] }),
+    pdfHeaderCell("ค่าที่พัก", { rowSpan: 2, margin: [0, 7, 0, 0] }),
+    pdfHeaderCell("ค่า\nโทรศัพท์", { rowSpan: 2, margin: [0, 3, 0, 0] }),
+    pdfHeaderCell("ค่าใบกว", { rowSpan: 2, margin: [0, 7, 0, 0] }),
+    pdfHeaderCell("รวมรายได้", { rowSpan: 2, margin: [0, 7, 0, 0] }),
+    pdfHeaderCell("ประกัน\nสังคม", { rowSpan: 2, margin: [0, 3, 0, 0] }),
+    pdfHeaderCell("กองทุนกู้\nยืม", { rowSpan: 2, margin: [0, 3, 0, 0] }),
     "", "",
   ];
 
@@ -499,109 +322,121 @@ export function createPayrollSummarySheetPdfDefinition(
     for (const entry of group.rows) {
       const cashColor = entry.isCash ? { color: "#cc0000" } : {};
       body.push([
-        pdfCell(String(entry.seq), { alignment: "center" }),
-        pdfCell(entry.code, { alignment: "center" }),
-        pdfCell(entry.fullName, { fillColor: "#e2efda" }),
-        pdfCell(formatNumber(entry.baseSalary), { alignment: "right" }),
-        pdfCell(formatNumber(entry.dailyRate), { alignment: "right" }),
+        pdfCell(String(entry.seq), { alignment: "right" }),
+        pdfCell(entry.displayCode, { alignment: "left" }),
+        pdfCell(entry.fullName, { fillColor: "#d9ead3", alignment: "left" }),
+        pdfCell(formatSummaryNumber(entry.baseSalary), { alignment: "right" }),
+        pdfCell(formatSummaryNumber(entry.dailyRate), { alignment: "right" }),
         pdfCell(entry.workingDays ? String(entry.workingDays) : "", { alignment: "right" }),
-        pdfCell(entry.dailyWageTotal > 0 ? formatNumber(entry.dailyWageTotal) : (entry.dailyRate > 0 ? "0.00" : ""), { alignment: "right" }),
-        pdfCell(formatNumber(entry.ot1x), { alignment: "right" }),
-        pdfCell(formatNumber(entry.ot15x), { alignment: "right" }),
-        pdfCell(formatNumber(entry.ot2x), {
+        pdfCell(
+          entry.dailyWageTotal > 0
+            ? formatSummaryNumber(entry.dailyWageTotal)
+            : (shouldShowDailyZero(entry) ? "0.00" : ""),
+          { alignment: "right" },
+        ),
+        pdfCell(formatSummaryNumber(entry.ot1x), { alignment: "right" }),
+        pdfCell(formatSummaryNumber(entry.ot15x), { alignment: "right" }),
+        pdfCell(formatSummaryNumber(entry.ot2x), {
           alignment: "right",
-          ...(!groupHasOt2 && !entry.ot2x ? { fillColor: "#d9d9d9" } : {}),
+          ...(!groupHasOt2 && !entry.ot2x ? { fillColor: "#b7b7b7" } : {}),
         }),
-        pdfCell(formatNumber(entry.housing), { alignment: "right" }),
-        pdfCell(formatNumber(entry.phone), { alignment: "right" }),
-        pdfCell(formatNumber(entry.license), { alignment: "right" }),
-        pdfCell(formatNumber(entry.incomeTotal, true), { alignment: "right" }),
-        pdfCell(formatNumber(entry.sso), { alignment: "right" }),
-        pdfCell(formatNumber(entry.loan), { alignment: "right" }),
-        pdfCell(formatNumber(entry.netPay, true), { alignment: "right", ...cashColor }),
-        pdfCell(entry.remark, { alignment: "center", ...cashColor }),
+        pdfCell(formatSummaryNumber(entry.housing), { alignment: "right" }),
+        pdfCell(formatSummaryNumber(entry.phone), { alignment: "right" }),
+        pdfCell(formatSummaryNumber(entry.license), { alignment: "right" }),
+        pdfCell(formatSummaryNumber(entry.incomeTotal, true), { alignment: "right" }),
+        pdfCell(formatSummaryNumber(entry.sso), { alignment: "center" }),
+        pdfCell(formatSummaryNumber(entry.loan), { alignment: "right" }),
+        pdfCell(formatSummaryNumber(entry.netPay, true), { alignment: "right", ...cashColor }),
+        pdfCell(entry.remark, { alignment: "right", ...cashColor }),
       ]);
     }
 
-    // Department subtotal row
-    const subOpts = { bold: true, fillColor: "#d9e1f2", alignment: "right" };
+    // Department subtotal row (Cols 1-3 merged, Cols 1-17 filled blue, Col 18 white)
+    const subOpts = { bold: true, fillColor: "#cfe2f3", alignment: "right" };
     body.push([
-      pdfCell("", { fillColor: "#d9e1f2" }),
-      pdfCell("", { fillColor: "#d9e1f2" }),
-      pdfCell(group.subtotalLabel, { bold: true, fillColor: "#d9e1f2", alignment: "right" }),
-      pdfCell(formatNumber(group.subtotal.baseSalary, true), subOpts),
-      pdfCell("", { fillColor: "#d9e1f2" }),
-      pdfCell("", { fillColor: "#d9e1f2" }),
-      pdfCell(formatNumber(group.subtotal.dailyWageTotal, true), subOpts),
-      pdfCell(formatNumber(group.subtotal.ot1x, true), subOpts),
-      pdfCell(formatNumber(group.subtotal.ot15x, true), subOpts),
-      pdfCell(formatNumber(group.subtotal.ot2x, true), subOpts),
-      pdfCell(formatNumber(group.subtotal.housing, true), subOpts),
-      pdfCell(formatNumber(group.subtotal.phone, true), subOpts),
-      pdfCell(formatNumber(group.subtotal.license, true), subOpts),
-      pdfCell(formatNumber(group.subtotal.incomeTotal, true), subOpts),
-      pdfCell(formatNumber(group.subtotal.sso, true), subOpts),
-      pdfCell(formatNumber(group.subtotal.loan, true), subOpts),
-      pdfCell(formatNumber(group.subtotal.netPay, true), subOpts),
-      pdfCell("", { fillColor: "#d9e1f2" }),
+      pdfCell(group.subtotalLabel, { colSpan: 3, bold: true, fillColor: "#cfe2f3", alignment: "right" }),
+      "",
+      "",
+      pdfCell(formatSummaryNumber(group.subtotal.baseSalary, true), subOpts),
+      pdfCell("", { fillColor: "#cfe2f3" }),
+      pdfCell("", { fillColor: "#cfe2f3" }),
+      pdfCell(formatSummaryNumber(group.subtotal.dailyWageTotal, true), subOpts),
+      pdfCell(formatSummaryNumber(group.subtotal.ot1x, true), subOpts),
+      pdfCell(formatSummaryNumber(group.subtotal.ot15x, true), subOpts),
+      pdfCell(formatSummaryNumber(group.subtotal.ot2x, true), subOpts),
+      pdfCell(formatSummaryNumber(group.subtotal.housing, true), subOpts),
+      pdfCell(formatSummaryNumber(group.subtotal.phone, true), subOpts),
+      pdfCell(formatSummaryNumber(group.subtotal.license, true), subOpts),
+      pdfCell(formatSummaryNumber(group.subtotal.incomeTotal, true), subOpts),
+      pdfCell(formatSummaryNumber(group.subtotal.sso, true), subOpts),
+      pdfCell(formatSummaryNumber(group.subtotal.loan, true), subOpts),
+      pdfCell(formatSummaryNumber(group.subtotal.netPay, true), subOpts),
+      pdfCell("", {}),
     ]);
   }
+
+  // Grand summary 3 footer rows inside the 18-column table so totals align strictly under จ่ายเงินสุทธิ
+  const noBorder = [false, false, false, false];
+  const emptySpan14 = new Array(13).fill("");
+
+  body.push([
+    { text: "", colSpan: 14, border: noBorder },
+    ...emptySpan14,
+    { text: "รวมจ่ายเงินสุทธิ", colSpan: 2, bold: true, fontSize: 7.5, alignment: "left", border: noBorder, margin: [0, 3, 0, 1] },
+    "",
+    { text: formatSummaryNumber(model.grandTotalNetPay, true), bold: true, fontSize: 7.5, alignment: "right", border: noBorder, margin: [0, 3, 0, 1] },
+    { text: "", border: noBorder },
+  ]);
+
+  body.push([
+    { text: "", colSpan: 14, border: noBorder },
+    ...emptySpan14,
+    { text: "หักยอดเงินสด,จ่ายแล้ว =", colSpan: 2, bold: true, fontSize: 7.5, color: "#cc0000", alignment: "left", border: noBorder, margin: [0, 1, 0, 1] },
+    "",
+    { text: formatSummaryNumber(model.cashDeductedTotal, true), bold: true, fontSize: 7.5, color: "#cc0000", alignment: "right", border: noBorder, margin: [0, 1, 0, 1] },
+    { text: "", border: noBorder },
+  ]);
+
+  body.push([
+    { text: "", colSpan: 14, border: noBorder },
+    ...emptySpan14,
+    { text: "ยอดจ่ายตรงPayroll", colSpan: 2, bold: true, fontSize: 7.5, fillColor: "#ffc000", alignment: "left", border: [false, true, false, true], margin: [0, 2, 0, 2] },
+    "",
+    { text: formatSummaryNumber(model.directPayrollTotal, true), bold: true, fontSize: 7.5, fillColor: "#ffc000", alignment: "right", border: [false, true, false, true], margin: [0, 2, 0, 2] },
+    { text: "", border: noBorder },
+  ]);
 
   return {
     pageSize: "A4",
     pageOrientation: "landscape",
-    pageMargins: [16, 18, 16, 18],
-    defaultStyle: { font: "NotoSansThai", fontSize: 7, color: "#111827" },
+    pageMargins: [14, 16, 14, 16],
+    defaultStyle: { font: "NotoSansThai", fontSize: 7.5, color: "#111827" },
     content: [
       {
         text: model.title,
         bold: true,
-        fontSize: 10,
+        fontSize: 10.5,
         alignment: "center",
-        margin: [0, 0, 0, 6],
+        margin: [0, 0, 0, 5],
       },
       {
         table: {
           headerRows: 3,
-          widths: [18, 24, "*", 40, 28, 26, 34, 28, 36, 36, 34, 32, 34, 42, 32, 34, 42, 32],
+          dontBreakRows: true,
+          widths: [19, 25, "*", 41, 31, 34, 34, 30, 36, 36, 35, 34, 35, 42, 42, 46, 44, 32],
           body,
         },
-        layout: "payrollSheetGrid",
-      },
-      {
-        margin: [0, 6, 34, 0],
-        columns: [
-          { width: "*", text: "" },
-          {
-            width: 220,
-            table: {
-              widths: ["*", 74],
-              body: [
-                [
-                  { text: "รวมจ่ายเงินสุทธิ", bold: true, fontSize: 8.5, border: [false, false, false, false] },
-                  { text: formatNumber(model.grandTotalNetPay, true), bold: true, fontSize: 8.5, alignment: "right", border: [false, false, false, false] },
-                ],
-                [
-                  { text: "หักยอดเงินสด,จ่ายแล้ว =", bold: true, fontSize: 8.5, color: "#cc0000", border: [false, false, false, false] },
-                  { text: formatNumber(model.cashDeductedTotal, true), bold: true, fontSize: 8.5, color: "#cc0000", alignment: "right", border: [false, false, false, false] },
-                ],
-                [
-                  { text: "ยอดจ่ายตรงPayroll", bold: true, fontSize: 8.5, fillColor: "#ffff00", border: [false, true, false, true] },
-                  { text: formatNumber(model.directPayrollTotal, true), bold: true, fontSize: 8.5, alignment: "right", fillColor: "#ffff00", border: [false, true, false, true] },
-                ],
-              ],
-            },
-            layout: {
-              hLineWidth: () => 0.75,
-              hLineColor: () => "#000000",
-              vLineWidth: () => 0,
-              paddingLeft: () => 4,
-              paddingRight: () => 4,
-              paddingTop: () => 2,
-              paddingBottom: () => 2,
-            },
-          },
-        ],
+        layout: {
+          hLineWidth: (i: number, node: { table: { body: unknown[][] } }) =>
+            i === node.table.body.length ? 1.5 : 0.6,
+          vLineWidth: () => 0.6,
+          hLineColor: () => "#222222",
+          vLineColor: () => "#222222",
+          paddingLeft: () => 2.5,
+          paddingRight: () => 2.5,
+          paddingTop: () => 2.2,
+          paddingBottom: () => 2.2,
+        },
       },
     ],
   };
@@ -610,7 +445,7 @@ export function createPayrollSummarySheetPdfDefinition(
 /** Creates the 18-column grouped TJARUSCH_PAYROLL PDF buffer (.pdf). */
 export async function createPayrollSummarySheetPdf(
   payroll: Payroll,
-  options: PayrollReportFilterOptions = {},
+  options: SummarySheetBuildOptions = {},
 ): Promise<Buffer> {
   return createPdfMakeBuffer(createPayrollSummarySheetPdfDefinition(payroll, options));
 }

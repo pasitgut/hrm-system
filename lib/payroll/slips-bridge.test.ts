@@ -214,4 +214,131 @@ describe("HRM payroll to salary slip bridge and statutory exports", () => {
     expect(pdfBuffer.subarray(0, 5).toString("utf8")).toBe("%PDF-");
     expect(pdfBuffer.byteLength).toBeGreaterThan(2000);
   });
+
+  it("maps ค่าใบกว to license in slips, excludes cash rows from bank transfers, and handles null-code executives & custom dept order in TJARUSCH model", async () => {
+    const engineerData = createDefaultEmployeePayrollData();
+    engineerData.bankName = "KBANK";
+    engineerData.accountNumber = "1112223334";
+    engineerData.incomeItems = [
+      { code: "LICENSE_CUSTOM", label: "ค่าใบกว.", amount: 5000, unit: "period", enabled: true },
+    ];
+    const engineerRow = buildPayrollRow(
+      {
+        employeeId: "11111111-1111-1111-1111-111111111111",
+        code: "2005",
+        prefix: "นาย",
+        firstName: "ชาญธวัช",
+        lastName: "เจริญธรรมโชติ",
+        citizenId: "1100500999888",
+        avatarUrl: null,
+        startDate: "2024-01-01",
+        endDate: null,
+        department: "ช่างตรวจ",
+        baseSalary: 22000,
+        payrollData: engineerData,
+        weekdayMultiplier: 1.5,
+        holidayMultiplier: 2,
+        workHoursPerDay: 8,
+        weeklyHolidays: [0],
+      },
+      undefined,
+      [],
+      { periodStart: "2026-09-01", periodEnd: "2026-09-30" },
+    );
+
+    const slip = payrollRowToSlipData(engineerRow, 2026, 9);
+    expect(slip.incomes.license).toBe(500000);
+
+    const dailyZeroData = createDefaultEmployeePayrollData();
+    dailyZeroData.paymentMethod = "cash";
+    dailyZeroData.dailyRate = 500;
+    dailyZeroData.socialSecurityEnabled = false;
+    const dailyZeroRow = buildPayrollRow(
+      {
+        employeeId: "22222222-2222-2222-2222-222222222222",
+        code: "3635",
+        prefix: "นาย",
+        firstName: "ถิรคุณ",
+        lastName: "จรูญทัต",
+        citizenId: "",
+        avatarUrl: null,
+        startDate: "2024-01-01",
+        endDate: null,
+        department: "ออฟฟิศ",
+        employmentTypeCode: "daily",
+        baseSalary: null,
+        payrollData: dailyZeroData,
+        weekdayMultiplier: 1.5,
+        holidayMultiplier: 2,
+        workHoursPerDay: 8,
+        weeklyHolidays: [0],
+      },
+      undefined,
+      [],
+      { periodStart: "2026-09-01", periodEnd: "2026-09-30", employeeOverride: { workingDays: 0 } },
+    );
+
+    const execData = createDefaultEmployeePayrollData();
+    execData.bankName = "KBANK";
+    execData.accountNumber = "9998887776";
+    execData.socialSecurityEnabled = false;
+    const execNoCodeRow = buildPayrollRow(
+      {
+        employeeId: "33333333-3333-3333-3333-333333333333",
+        code: null,
+        prefix: "นาย",
+        firstName: "สุเมธ",
+        lastName: "เจตธำรงชัย",
+        citizenId: "",
+        avatarUrl: null,
+        startDate: "2024-01-01",
+        endDate: null,
+        department: "บริหาร",
+        baseSalary: 40000,
+        payrollData: execData,
+        weekdayMultiplier: 1.5,
+        holidayMultiplier: 2,
+        workHoursPerDay: 8,
+        weeklyHolidays: [0],
+      },
+      undefined,
+      [],
+      { periodStart: "2026-09-01", periodEnd: "2026-09-30" },
+    );
+
+    const rows = [execNoCodeRow, dailyZeroRow, engineerRow];
+    const payroll: Payroll = {
+      ...makePeriodPayroll(9),
+      rows,
+      summary: summarizePayroll(rows),
+    };
+
+    // Bank exports exclude cash rows
+    const txt = createBankTransferTxt(payroll).toString("utf8");
+    expect(txt).not.toContain("3635");
+    expect(txt).toContain("2005");
+    const bankWb = new ExcelJS.Workbook();
+    await bankWb.xlsx.load(Buffer.from(await createBankTransferWorkbook(payroll).xlsx.writeBuffer()) as never);
+    const bankSheet = bankWb.getWorksheet("นำส่งเงินเดือนธนาคาร")!;
+    expect(bankSheet.getCell("B3").value).toBe("2005");
+    expect(bankSheet.getCell("G5").value).toBe(payroll.summary.directPayrollTotal);
+
+    // Default TJARUSCH department ordering: ช่างตรวจ -> ออฟฟิศ -> บริหาร
+    const model = buildPayrollSummarySheetModel(payroll);
+    expect(model.groups.map((g) => g.department)).toEqual(["ช่างตรวจ", "ออฟฟิศ", "บริหาร"]);
+    expect(model.groups[1].rows[0].dailyWageTotal).toBe(0);
+    expect(model.groups[2].rows[0].code).toBe("");
+    expect(model.groups[2].rows[0].displayCode).toBe("");
+
+    // Custom report title & department order
+    const customModel = buildPayrollSummarySheetModel(payroll, {
+      reportTitle: "CUSTOM_TITLE",
+      departmentOrder: ["บริหาร", "ช่างตรวจ", "ออฟฟิศ"],
+    });
+    expect(customModel.title).toBe("CUSTOM_TITLE");
+    expect(customModel.groups.map((g) => g.department)).toEqual(["บริหาร", "ช่างตรวจ", "ออฟฟิศ"]);
+
+    const pdfBuffer = await createPayrollSummarySheetPdf(payroll);
+    expect(pdfBuffer.subarray(0, 5).toString("utf8")).toBe("%PDF-");
+  });
 });

@@ -162,7 +162,7 @@ export const employees = pgTable(
   "employees",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    code: varchar("code", { length: 4 }).notNull().unique(),
+    code: varchar("code", { length: 4 }).unique(),
     prefix: varchar("prefix", { length: 20 }),
     firstName: varchar("first_name", { length: 255 }).notNull(),
     lastName: varchar("last_name", { length: 255 }).notNull(),
@@ -197,7 +197,7 @@ export const employees = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    check("employees_code_length_valid", sql`char_length(${t.code}) = 4`),
+    check("employees_code_length_valid", sql`${t.code} IS NULL OR char_length(${t.code}) = 4`),
     check("employees_date_order", sql`${t.endDate} IS NULL OR ${t.endDate} >= ${t.startDate}`),
     check("employees_base_salary_nonnegative", sql`${t.baseSalary} IS NULL OR ${t.baseSalary} >= 0`),
     check("employees_work_hours_positive", sql`${t.workHoursPerDay} > 0 AND ${t.workHoursPerDay} <= 24`),
@@ -378,7 +378,7 @@ export const assetRequests = pgTable(
     legacySheetId: text("legacy_sheet_id"),
     borrowerEmployeeId: uuid("borrower_employee_id").notNull().references(() => employees.id, { onDelete: "restrict" }),
     // Snapshots preserve the form and agreement as submitted if employee details later change.
-    borrowerEmployeeCode: varchar("borrower_employee_code", { length: 4 }).notNull(),
+    borrowerEmployeeCode: varchar("borrower_employee_code", { length: 4 }).notNull().default(""),
     borrowerName: varchar("borrower_name", { length: 255 }).notNull(),
     borrowerDepartment: varchar("borrower_department", { length: 255 }).notNull().default(""),
     borrowerPosition: varchar("borrower_position", { length: 255 }).notNull().default(""),
@@ -411,7 +411,7 @@ export const assetRequests = pgTable(
     uniqueIndex("asset_requests_legacy_sheet_id_unique").on(t.legacySheetId),
     check("asset_requests_date_order", sql`${t.toDate} IS NULL OR ${t.toDate} >= ${t.fromDate}`),
     check("asset_requests_version_positive", sql`${t.version} > 0`),
-    check("asset_requests_borrower_code_length_valid", sql`char_length(${t.borrowerEmployeeCode}) = 4`),
+    check("asset_requests_borrower_code_length_valid", sql`${t.borrowerEmployeeCode} = '' OR char_length(${t.borrowerEmployeeCode}) = 4`),
   ],
 );
 
@@ -724,4 +724,199 @@ export const payrollRuns = pgTable(
       sql`${t.status} IN ('review', 'pending_approval', 'approved', 'locked', 'paid')`,
     ),
   ],
+);
+
+// ---------- T.HOME Meeting & Customer Feedback ----------
+
+export const meetings = pgTable(
+  "meetings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    title: text("title").notNull(),
+    notes: text("notes").notNull().default(""),
+    nextMeetingNote: text("next_meeting_note").notNull().default(""),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    location: text("location").notNull(),
+    chair: text("chair").notNull(),
+    ownerUserId: uuid("owner_user_id").references(() => users.id, { onDelete: "set null" }),
+    ownerName: text("owner_name").notNull().default(""),
+    state: text("state").notNull().default("scheduled"),
+    registrationOpen: boolean("registration_open").notNull().default(false),
+    shareToken: text("share_token").notNull().unique(),
+    shareVersion: integer("share_version").notNull().default(1),
+    demo: boolean("demo").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("meetings_owner_date_idx").on(t.ownerUserId, t.startsAt),
+    index("meetings_starts_at_idx").on(t.startsAt),
+    check("meeting_state_check", sql`${t.state} in ('scheduled','active','completed')`),
+  ],
+);
+
+export const participants = pgTable(
+  "participants",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    meetingId: uuid("meeting_id")
+      .notNull()
+      .references(() => meetings.id, { onDelete: "cascade" }),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "restrict" }),
+    name: text("name").notNull(),
+    position: text("position").notNull(),
+    checkedInAt: timestamp("checked_in_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("participants_meeting_employee_uq").on(t.meetingId, t.employeeId)],
+);
+
+export const topics = pgTable(
+  "topics",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    meetingId: uuid("meeting_id")
+      .notNull()
+      .references(() => meetings.id, { onDelete: "cascade" }),
+    participantId: uuid("participant_id")
+      .notNull()
+      .references(() => participants.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    details: text("details").notNull().default(""),
+    resolution: text("resolution").notNull().default(""),
+    status: text("status").notNull().default("pending"),
+    source: text("source").notNull().default("manager"),
+    requestId: uuid("request_id").notNull().defaultRandom(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("topics_request_uq").on(t.meetingId, t.requestId),
+    check("topic_status_check", sql`${t.status} in ('pending','approved','followup')`),
+  ],
+);
+
+export const suggestions = pgTable(
+  "suggestions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    meetingId: uuid("meeting_id")
+      .notNull()
+      .references(() => meetings.id, { onDelete: "cascade" }),
+    participantId: uuid("participant_id")
+      .notNull()
+      .references(() => participants.id, { onDelete: "cascade" }),
+    topicId: uuid("topic_id").references(() => topics.id, { onDelete: "set null" }),
+    content: text("content").notNull(),
+    requestId: uuid("request_id").notNull().defaultRandom(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("suggestions_request_uq").on(t.meetingId, t.requestId)],
+);
+
+export const evaluations = pgTable(
+  "evaluations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    participantId: uuid("participant_id")
+      .notNull()
+      .unique()
+      .references(() => participants.id, { onDelete: "cascade" }),
+    score: integer("score").notNull(),
+    preparation: integer("preparation"),
+    participation: integer("participation"),
+    quality: integer("quality"),
+    punctuality: integer("punctuality"),
+    comment: text("comment").notNull().default(""),
+    evaluatorUserId: uuid("evaluator_user_id").references(() => users.id, { onDelete: "set null" }),
+    evaluatorName: text("evaluator_name").notNull().default(""),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("evaluation_score_check", sql`${t.score} between 1 and 10`)],
+);
+
+export const participantSessions = pgTable("participant_sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  participantId: uuid("participant_id")
+    .notNull()
+    .references(() => participants.id, { onDelete: "cascade" }),
+  meetingId: uuid("meeting_id")
+    .notNull()
+    .references(() => meetings.id, { onDelete: "cascade" }),
+  shareVersion: integer("share_version").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+export const customerFeedback = pgTable(
+  "customer_feedback",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    customerName: text("customer_name").notNull(),
+    houseNumber: text("house_number").notNull().default(""),
+    inspectionRound: text("inspection_round").notNull().default(""),
+    receivedDate: date("received_date", { mode: "string" })
+      .notNull()
+      .default(sql`CURRENT_DATE`),
+    channel: text("channel").notNull(),
+    category: text("category").notNull(),
+    employeeId: uuid("employee_id").references(() => employees.id, { onDelete: "set null" }),
+    employeeName: text("employee_name").notNull().default(""),
+    sentiment: text("sentiment").notNull(),
+    otherType: text("other_type"),
+    content: text("content").notNull(),
+    followUpStatus: text("follow_up_status").notNull().default("none"),
+    severity: text("severity"),
+    resolution: text("resolution").notNull().default(""),
+    cost: numeric("cost", { precision: 12, scale: 2, mode: "number" }).notNull().default(0),
+    createdByUserId: uuid("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("customer_feedback_created_idx").on(t.createdAt),
+    index("customer_feedback_received_idx").on(t.receivedDate),
+    index("customer_feedback_sentiment_created_idx").on(t.sentiment, t.createdAt),
+    index("customer_feedback_followup_created_idx").on(t.followUpStatus, t.createdAt),
+    check("customer_feedback_sentiment_check", sql`${t.sentiment} in ('compliment','complaint','late')`),
+    check(
+      "customer_feedback_other_type_check",
+      sql`(${t.sentiment} = 'late' and ${t.otherType} in ('late','wrong_report')) or (${t.sentiment} <> 'late' and ${t.otherType} is null)`,
+    ),
+    check("customer_feedback_followup_check", sql`${t.followUpStatus} in ('none','open','closed')`),
+    check("customer_feedback_severity_check", sql`${t.severity} is null or ${t.severity} in ('low','medium','high')`),
+    check("customer_feedback_cost_nonnegative_check", sql`${t.cost} >= 0`),
+  ],
+);
+
+export const customerFeedbackImages = pgTable(
+  "customer_feedback_images",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    feedbackId: uuid("feedback_id")
+      .notNull()
+      .references(() => customerFeedback.id, { onDelete: "cascade" }),
+    fileName: text("file_name").notNull(),
+    mimeType: text("mime_type").notNull(),
+    size: integer("size").notNull(),
+    storagePath: text("storage_path").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("customer_feedback_images_feedback_idx").on(t.feedbackId),
+    check(
+      "customer_feedback_images_mime_check",
+      sql`${t.mimeType} in ('image/jpeg','image/png','image/webp','image/gif','image/avif')`,
+    ),
+    check("customer_feedback_images_size_check", sql`${t.size} > 0 and ${t.size} <= 5242880`),
+  ],
+);
+
+export const feedbackSettings = pgTable(
+  "feedback_settings",
+  {
+    id: boolean("id").primaryKey().default(true),
+    enabled: boolean("enabled").notNull().default(false),
+    updatedByUserId: uuid("updated_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("feedback_settings_singleton_check", sql`${t.id} = true`)],
 );

@@ -5,7 +5,7 @@ const MAX_ROWS_IN_MESSAGE = 10;
 /** Why a row has no net pay (so it cannot be exported). */
 function issuesFor(row: PayrollRow): string[] {
   return [
-    row.baseSalary == null ? "ไม่มีเงินเดือน" : "",
+    row.baseSalary == null && !row.isDailyEmployee ? "ไม่มีเงินเดือน" : "",
     row.workHoursPerDay <= 0 ? "ไม่มีชั่วโมงทำงานต่อวัน" : "",
     row.unpricedItems.length ? `รายการหน่วยไม่ใช่งวด: ${row.unpricedItems.map((item) => item.label).join("/")}` : "",
   ].filter(Boolean);

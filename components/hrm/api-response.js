@@ -9,6 +9,7 @@ export async function readJsonSafe(response) {
 export function explainFailure(raw, fallback) {
   if (!raw || typeof raw !== "string") return fallback;
   if (/รหัสพนักงาน .*ซ้ำกับ|รหัสพนักงาน .*ถูกใช้แล้ว/.test(raw)) return raw;
+  if (/รหัสพนักงาน|บทบาท|รหัสผ่านเริ่มต้น|ผู้บริหาร/.test(raw)) return raw;
   if (/email is required for an employee with a login account/i.test(raw)) return "พนักงานที่มีบัญชีเข้าสู่ระบบต้องมีอีเมล";
   if (/^email is required/i.test(raw)) return "กรุณากรอกอีเมลเพื่อใช้เป็นชื่อเข้าสู่ระบบของพนักงาน";
   if (/invalid email/i.test(raw)) return "รูปแบบอีเมลไม่ถูกต้อง";

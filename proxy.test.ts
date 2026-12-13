@@ -82,4 +82,35 @@ describe("proxy", () => {
 
     expect(response.headers.get("x-middleware-next")).toBe("1");
   });
+
+  it("allows public meeting join, meeting feedback, and inspector logo routes without authentication or after mustChangePassword", async () => {
+    const publicPaths = [
+      "/join/abc",
+      "/api/meeting/join/abc",
+      "/api/meeting/app/feedback/meeting/abc",
+      "/images/thome-inspector-logo.jpg",
+    ];
+    const mustChangeToken = await createSessionToken({ ...payload, mustChangePassword: true } as SessionPayload);
+
+    for (const path of publicPaths) {
+      expect((await proxy(requestFor(path))).headers.get("x-middleware-next")).toBe("1");
+      expect((await proxy(requestFor(path, mustChangeToken))).headers.get("x-middleware-next")).toBe("1");
+    }
+  });
+
+  it("redirects unauthenticated requests for protected meeting and feedback routes to /login", async () => {
+    const protectedPaths = [
+      "/meetings",
+      "/feedback",
+      "/internal-errors",
+      "/api/meeting/app/meetings",
+      "/api/meeting/export/1",
+    ];
+
+    for (const path of protectedPaths) {
+      const response = await proxy(requestFor(path));
+      expect(response.status).toBe(307);
+      expect(response.headers.get("location")).toBe(`http://localhost/login?next=${encodeURIComponent(path)}`);
+    }
+  });
 });

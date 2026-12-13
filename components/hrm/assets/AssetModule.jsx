@@ -35,6 +35,7 @@ export default function AssetModule() {
         <AssetBorrowingRequests
           isManager={manager}
           canViewCompany={canViewCompany}
+          employeeId={user?.employeeId ?? ""}
           employeeCode={user?.employeeCode ?? ""}
           createOpen={createOpen}
           onCreateClose={() => setCreateOpen(false)}

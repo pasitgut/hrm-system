@@ -1,43 +1,11 @@
 import ExcelJS from "exceljs";
 import { money } from "./calculate";
+import { filterAndSortPayrollRows, type PayrollReportFilterOptions } from "./filter";
 import type { Payroll, PayrollRow } from "./types";
 
+export { filterAndSortPayrollRows, type PayrollReportFilterOptions };
+
 const MONEY_FORMAT = "#,##0.00";
-
-export type PayrollReportFilterOptions = {
-  departments?: string[];
-  employeeId?: string;
-  sortBy?: "code" | "name" | "department";
-  filingType?: "normal" | "additional";
-};
-
-export function filterAndSortPayrollRows(
-  rows: PayrollRow[],
-  options: PayrollReportFilterOptions = {},
-): PayrollRow[] {
-  const deptSet = options.departments && options.departments.length > 0
-    ? new Set(options.departments.map((item) => item.trim()).filter(Boolean))
-    : null;
-
-  const filtered = rows.filter((row) => {
-    if (options.employeeId && row.employeeId !== options.employeeId) return false;
-    if (deptSet && !deptSet.has(row.department || "ไม่ระบุแผนก")) return false;
-    return true;
-  });
-
-  const sortBy = options.sortBy ?? "code";
-  return [...filtered].sort((left, right) => {
-    if (sortBy === "name") {
-      return left.name.localeCompare(right.name, "th-TH", { sensitivity: "base" })
-        || left.code.localeCompare(right.code, "th-TH", { numeric: true });
-    }
-    if (sortBy === "department") {
-      return (left.department || "").localeCompare(right.department || "", "th-TH", { sensitivity: "base" })
-        || left.code.localeCompare(right.code, "th-TH", { numeric: true });
-    }
-    return left.code.localeCompare(right.code, "th-TH", { numeric: true, sensitivity: "base" });
-  });
-}
 
 function csvEscape(value: string | number): string {
   const text = String(value);
@@ -102,9 +70,11 @@ export function createGlJournalCsv(payroll: Payroll): Buffer {
   return Buffer.from(`\uFEFF${lines.join("\r\n")}\r\n`, "utf8");
 }
 
-/** Bank transfer text file for payroll batches. */
+/** Bank transfer text file for payroll batches (excludes cash-paid employees). */
 export function createBankTransferTxt(payroll: Payroll, options: PayrollReportFilterOptions = {}): Buffer {
-  const payableRows = filterAndSortPayrollRows(payroll.rows, options).filter((row) => (row.netPay ?? 0) > 0);
+  const payableRows = filterAndSortPayrollRows(payroll.rows, options).filter(
+    (row) => row.paymentMethod !== "cash" && (row.netPay ?? 0) > 0,
+  );
   const totalNet = money(payableRows.reduce((sum, row) => sum + (row.netPay ?? 0), 0));
   const lines = [
     `H|${payroll.companyName}|${payroll.payDate}|${payableRows.length}|${totalNet.toFixed(2)}`,
@@ -141,7 +111,9 @@ export function createBankTransferWorkbook(
     { header: "ยอดโอนสุทธิ (บาท)", key: "netPay", width: 18 },
   ];
 
-  const rows = filterAndSortPayrollRows(payroll.rows, options).filter((row) => (row.netPay ?? 0) > 0);
+  const rows = filterAndSortPayrollRows(payroll.rows, options).filter(
+    (row) => row.paymentMethod !== "cash" && (row.netPay ?? 0) > 0,
+  );
   rows.forEach((row, index) => {
     sheet.addRow({
       seq: index + 1,

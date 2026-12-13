@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
+const usePathnameMock = vi.fn(() => "/");
+
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/",
+  usePathname: () => usePathnameMock(),
 }));
 
 vi.mock("@/app/login/actions", () => ({
@@ -32,6 +34,10 @@ const employeeUser = { role: "employee", employeeId: "emp-1", email: "employee@e
 const hrUser = { role: "hr", employeeId: "hr-1", email: "hr@example.com" };
 
 describe("HrmShell", () => {
+  beforeEach(() => {
+    usePathnameMock.mockReturnValue("/");
+  });
+
   it("renders only children, with no chrome, when there is no user (i.e. on /login)", () => {
     render(
       <HrmShell user={null}>
@@ -190,5 +196,66 @@ describe("HrmShell", () => {
     );
 
     expect(screen.getByRole("link", { name: "จัดการฐานข้อมูล" })).toHaveAttribute("href", "/settings/admin-data");
+  });
+
+  it("shows meeting and feedback links for HR and hides them for employees by default", () => {
+    const { rerender } = render(
+      <HrmShell user={employeeUser} permissions={permissionsForRole("employee")}>
+        <div>content</div>
+      </HrmShell>,
+    );
+
+    expect(screen.queryByRole("link", { name: "การประชุม" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "ฟีดแบคลูกค้า" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "ความผิดพลาดภายใน" })).not.toBeInTheDocument();
+
+    rerender(
+      <HrmShell user={hrUser} permissions={permissionsForRole("hr")}>
+        <div>content</div>
+      </HrmShell>,
+    );
+
+    expect(screen.getByRole("link", { name: "การประชุม" })).toHaveAttribute("href", "/meetings");
+    expect(screen.getByRole("link", { name: "ฟีดแบคลูกค้า" })).toHaveAttribute("href", "/feedback");
+    expect(screen.getByRole("link", { name: "ความผิดพลาดภายใน" })).toHaveAttribute("href", "/internal-errors");
+  });
+
+  it("hides meeting and feedback navigation links when denied page markers are present", () => {
+    render(
+      <HrmShell
+        user={hrUser}
+        permissions={[
+          ...permissionsForRole("hr"),
+          "page.meetings.denied",
+          "page.feedback.denied",
+        ]}
+      >
+        <div>content</div>
+      </HrmShell>,
+    );
+
+    expect(screen.queryByRole("link", { name: "การประชุม" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "ฟีดแบคลูกค้า" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ความผิดพลาดภายใน" })).toHaveAttribute("href", "/internal-errors");
+  });
+
+  it.each([
+    "/meetings",
+    "/meetings/123",
+    "/feedback",
+    "/internal-errors",
+    "/join/abc",
+  ])("bypasses HRM sidebar chrome on standalone route %s", (path) => {
+    usePathnameMock.mockReturnValue(path);
+
+    render(
+      <HrmShell user={hrUser} permissions={permissionsForRole("hr")}>
+        <div>workspace content {path}</div>
+      </HrmShell>,
+    );
+
+    expect(screen.getByText(`workspace content ${path}`)).toBeInTheDocument();
+    expect(screen.queryByLabelText("เมนูหลัก")).not.toBeInTheDocument();
+    expect(screen.queryByText("HRM")).not.toBeInTheDocument();
   });
 });

@@ -33,6 +33,7 @@ export type PayrollEmployeeOverride = {
   deductions?: Partial<Record<string, number>>;
   workingDays?: number | null;
   dailyRate?: number | null;
+  ot1xHours?: number | null;
   ot1xAmount?: number | null;
   weekdayOtAmount?: number | null;
   holidayOtAmount?: number | null;
@@ -49,6 +50,8 @@ export type PayrollPeriodSettings = {
   payDate?: string;
   leaveCutoffDate?: string;
   otCutoffDate?: string;
+  reportTitle?: string;
+  departmentOrder?: string[];
 };
 
 export type PayrollRunStatus = "review" | "pending_approval" | "approved" | "locked" | "paid";
@@ -114,6 +117,10 @@ export type PayrollRow = {
   workingDays: number | null;
   dailyRate: number;
   dailyWageTotal: number;
+  employmentTypeCode?: string | null;
+  isDailyEmployee: boolean;
+  hideCodeInSummary: boolean;
+  ot1xHours: number;
   ot1xAmount: number;
   weekdayOtAmount: number;
   holidayOtAmount: number;
@@ -170,6 +177,9 @@ export type PayrollSummary = {
   otherDeductionsTotal: number;
   deductionTotal: number;
   netTotal: number;
+  cashNetTotal: number;
+  cashEmployeeCount: number;
+  directPayrollTotal: number;
   reviewCount: number;
   blockingCount: number;
   verifiedCount: number;

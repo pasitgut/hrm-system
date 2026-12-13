@@ -208,6 +208,46 @@ describe("PATCH /api/employees/[id]", () => {
 
     expect(response.status).toBe(404);
   });
+
+  it("allows clearing code on an executive, but blocks clearing code on non-executives or downgrading a null-code executive without a code", async () => {
+    const { token } = await tokenFor("hr");
+    const regularEmp = await createEmployee({ code: "7101" });
+    await createUser({ employeeId: regularEmp.id, email: regularEmp.email!, role: "employee" });
+
+    const clearRegularRes = await PATCH(
+      employeeRequest(`http://localhost/api/employees/${regularEmp.id}`, {
+        method: "PATCH",
+        token,
+        body: { code: null },
+      }),
+      ctx(regularEmp.id),
+    );
+    expect(clearRegularRes.status).toBe(400);
+
+    const execEmp = await createEmployee({ code: "7102", email: "exec.clear@example.com" });
+    await createUser({ employeeId: execEmp.id, email: "exec.clear@example.com", role: "executive" });
+
+    const clearExecRes = await PATCH(
+      employeeRequest(`http://localhost/api/employees/${execEmp.id}`, {
+        method: "PATCH",
+        token,
+        body: { code: null },
+      }),
+      ctx(execEmp.id),
+    );
+    expect(clearExecRes.status).toBe(200);
+    expect((await clearExecRes.json()).item.code).toBeNull();
+
+    const downgradeNoCodeRes = await PATCH(
+      employeeRequest(`http://localhost/api/employees/${execEmp.id}`, {
+        method: "PATCH",
+        token,
+        body: { role: "employee" },
+      }),
+      ctx(execEmp.id),
+    );
+    expect(downgradeNoCodeRes.status).toBe(400);
+  });
 });
 
 describe("DELETE /api/employees/[id]", () => {

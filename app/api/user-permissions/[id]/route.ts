@@ -11,7 +11,7 @@ import {
 import { encodePermissionsForStorage, hasPermission, normalizePermissions, PERMISSIONS, type PermissionKey } from "@/lib/auth/permissions";
 import { isRole, normalizeRole, type Role } from "@/lib/auth/roles";
 import { db } from "@/lib/db/client";
-import { users } from "@/lib/db/schema";
+import { employees, users } from "@/lib/db/schema";
 
 type RouteContext = { params: Promise<{ id: string }> };
 const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -56,11 +56,20 @@ export const PATCH = withApiAuth(async (request: NextRequest, context: RouteCont
     // both remove the final account that can recover access to this screen.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(74821931)`);
     const activeAccounts = await tx
-      .select({ id: users.id, permissions: users.permissions })
+      .select({ id: users.id, employeeId: users.employeeId, permissions: users.permissions })
       .from(users)
       .where(eq(users.isActive, true));
     const target = activeAccounts.find((account) => account.id === id);
     if (!target) return { kind: "not-found" as const };
+
+    if (nextRole && nextRole !== "executive") {
+      const [linkedEmployee] = await tx
+        .select({ code: employees.code })
+        .from(employees)
+        .where(eq(employees.id, target.employeeId))
+        .limit(1);
+      if (!linkedEmployee?.code) return { kind: "missing-code" as const };
+    }
 
     const removesLastManager = hasPermission(target.permissions, "users.permissions.manage")
       && !permissions.includes("users.permissions.manage")
@@ -84,6 +93,7 @@ export const PATCH = withApiAuth(async (request: NextRequest, context: RouteCont
 
   if (result.kind === "not-found") return jsonError(404, "User account not found");
   if (result.kind === "last-manager") return jsonError(409, "At least one active user must keep permission management access");
+  if (result.kind === "missing-code") return jsonError(409, "ไม่สามารถเปลี่ยนบทบาทจากผู้บริหารได้ เนื่องจากยังไม่มีรหัสพนักงาน 4 หลัก กรุณากำหนดรหัสพนักงานก่อน");
   return NextResponse.json({
     item: {
       ...result.item,

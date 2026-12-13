@@ -21,11 +21,11 @@ export function isValidProvisionEmail(value: unknown): value is string {
   return typeof value === "string" && EMAIL_PATTERN.test(value.trim());
 }
 
-export type SkippedProvisionReason = "missing_email" | "invalid_email" | "email_in_use";
+export type SkippedProvisionReason = "missing_email" | "invalid_email" | "email_in_use" | "missing_code";
 
 export type SkippedProvisionEmployee = {
   id: string;
-  code: string;
+  code: string | null;
   firstName: string;
   lastName: string;
   email: string | null;
@@ -95,6 +95,10 @@ async function collectProvisionCandidates(database: ProvisionDb = db): Promise<{
     const normalizedEmail = rawEmail.toLowerCase();
     if (usedEmails.has(normalizedEmail)) {
       skipped.push({ ...emp, email: normalizedEmail, reason: "email_in_use" });
+      continue;
+    }
+    if (!emp.code) {
+      skipped.push({ ...emp, email: normalizedEmail, reason: "missing_code" });
       continue;
     }
     usedEmails.add(normalizedEmail);

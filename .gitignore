@@ -45,3 +45,6 @@ yarn-error.log*
 # generated AppSheet migration SQL (contains personal data)
 /scripts/migration/output/
 __pycache__/
+
+# meeting feedback uploaded images
+/uploads/

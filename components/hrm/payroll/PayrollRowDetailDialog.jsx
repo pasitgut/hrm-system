@@ -41,7 +41,7 @@ export function PayrollRowDetailDialog({
       open={Boolean(row)}
       onClose={onClose}
       size="lg"
-      title={`${row.name} (${row.code})`}
+      title={row.code ? `${row.name} (${row.code})` : row.name}
       description={`${row.department || "ไม่ระบุแผนก"} · ชั่วโมงทำงาน ${row.workHoursPerDay} ชม./วัน · บัญชี ${row.bankName || "—"} ${row.bankAccount || "—"}`}
       footer={(
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
@@ -98,6 +98,11 @@ export function PayrollRowDetailDialog({
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <span>วันเริ่มงาน: {formatThaiDate(row.startDate)}</span>
           {row.endDate ? <span>· วันสิ้นสุดงาน: {formatThaiDate(row.endDate)}</span> : null}
+          <Badge color={row.paymentMethod === "cash" ? "warning" : "info"} variant="caption">
+            {row.paymentMethod === "cash" ? "จ่ายเงินสด" : "โอนเข้าบัญชี Payroll"}
+          </Badge>
+          {row.remark ? <Badge color="neutral" variant="caption">หมายเหตุ: {row.remark}</Badge> : null}
+          {row.isDailyEmployee ? <Badge color="neutral" variant="caption">พนักงานรายวัน</Badge> : null}
           {row.isNewHire ? <Badge color="info" variant="caption">เข้างานใหม่ระหว่างงวด</Badge> : null}
           {row.isOffboarded ? <Badge color="neutral" variant="caption">พ้นสภาพระหว่างงวด</Badge> : null}
           {row.doNotPrintPayslip ? <Badge color="neutral" variant="caption">ตั้งค่างดพิมพ์สลิป</Badge> : null}
@@ -150,15 +155,29 @@ export function PayrollRowDetailDialog({
               ) : (
                 <p className="text-xs text-muted-foreground">ไม่มีรายการรายได้</p>
               )}
-              <div className="border-t border-border pt-2 text-xs text-muted-foreground">
+              <div className="space-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
+                {(row.dailyRate > 0 || row.workingDays != null) ? (
+                  <div className="flex items-center justify-between">
+                    <span>ค่าแรงรายวัน ({row.workingDays ?? "—"} วัน × {formatBaht(row.dailyRate)})</span>
+                    <span className="tabular-nums">{formatBaht(row.dailyWageTotal)}</span>
+                  </div>
+                ) : null}
                 <div className="flex items-center justify-between">
                   <span>OT วันธรรมดา / วันหยุด (อนุมัติ)</span>
                   <span className="tabular-nums">
                     {formatHours(row.weekdayOtHours)} / {formatHours(row.holidayOtHours)} ชม.
                   </span>
                 </div>
+                {(row.ot1xAmount > 0 || row.weekdayOtAmount > 0 || row.holidayOtAmount > 0) ? (
+                  <div className="flex items-center justify-between">
+                    <span>แยก OT x1 / x1.5 / x2</span>
+                    <span className="tabular-nums">
+                      {formatBaht(row.ot1xAmount)} / {formatBaht(row.weekdayOtAmount)} / {formatBaht(row.holidayOtAmount)}
+                    </span>
+                  </div>
+                ) : null}
                 {row.pendingOtRequests > 0 ? (
-                  <div className="mt-1 flex items-center justify-between text-status-warning">
+                  <div className="flex items-center justify-between text-status-warning">
                     <span>OT รออนุมัติ ({row.pendingOtRequests} รายการ)</span>
                     <span className="tabular-nums">{formatHours(row.pendingOtHours)} ชม.</span>
                   </div>

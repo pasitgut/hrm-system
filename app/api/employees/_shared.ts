@@ -1,9 +1,11 @@
-import { and, asc, eq, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, isNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db/client";
 import { hashPassword } from "@/lib/auth/password";
+import { hasPermission } from "@/lib/auth/permissions";
 import { getStoredPermissionsForRole } from "@/lib/auth/role-permissions";
+import { isRole, normalizeRole, type Role } from "@/lib/auth/roles";
 import { departments, employees, employmentStatuses, employmentTypes, positions, users } from "@/lib/db/schema";
 import { DEFAULT_OT_RATE_SETTINGS, getOtRateSettings } from "@/lib/settings/otRateSettings";
 import { createDefaultEmployeePayrollData, normalizeEmployeePayrollData, type EmployeePayrollData } from "@/lib/employees/payroll-data";
@@ -54,13 +56,14 @@ export const employeeSelectColumns = {
   managerId: employees.managerId,
   managerFirstName: managerEmployees.firstName,
   managerLastName: managerEmployees.lastName,
+  role: users.role,
   deletedAt: employees.deletedAt,
   createdAt: employees.createdAt,
 } as const;
 
 type EmployeeRow = {
   id: string;
-  code: string;
+  code: string | null;
   prefix: string | null;
   firstName: string;
   lastName: string;
@@ -92,6 +95,7 @@ type EmployeeRow = {
   managerId: string | null;
   managerFirstName: string | null;
   managerLastName: string | null;
+  role: string | null;
   deletedAt: Date | null;
   createdAt: Date;
 };
@@ -169,6 +173,7 @@ export function toEmployeeItemDto(row: EmployeeRow, includeCompensation = false)
     employmentType: row.employmentTypeId === null ? null : { id: row.employmentTypeId, code: row.employmentTypeCode ?? "", name: row.employmentTypeName ?? "" },
     managerId: row.managerId,
     managerName: row.managerId ? `${row.managerFirstName ?? ""} ${row.managerLastName ?? ""}`.trim() : null,
+    role: normalizeRole(row.role),
     isActive: row.deletedAt === null,
     createdAt: row.createdAt.toISOString(),
   };
@@ -182,7 +187,8 @@ export function employeeBaseSelect() {
     .leftJoin(positions, eq(employees.positionId, positions.id))
     .leftJoin(employmentStatuses, eq(employees.employmentStatusId, employmentStatuses.id))
     .leftJoin(employmentTypes, eq(employees.employmentTypeId, employmentTypes.id))
-    .leftJoin(managerEmployees, eq(employees.managerId, managerEmployees.id));
+    .leftJoin(managerEmployees, eq(employees.managerId, managerEmployees.id))
+    .leftJoin(users, eq(users.employeeId, employees.id));
 }
 
 export async function fetchEmployeeItemById(id: string, includeCompensation = false): Promise<EmployeeItemDto | null> {
@@ -310,13 +316,18 @@ async function missingEmployeeLookup(ids: EmployeeLookupIds): Promise<keyof Empl
 }
 
 // Employee creation and its first-login account are one lifecycle operation.
-export async function createEmployee(input: unknown): Promise<EmployeeLifecycleOutcome<EmployeeItemDto | null>> {
+export async function createEmployee(
+  input: unknown,
+  options: { canAssignRole?: boolean } = {},
+): Promise<EmployeeLifecycleOutcome<EmployeeItemDto | null>> {
   if (typeof input !== "object" || input === null) {
     return lifecycleFailure("invalid", "Invalid request body");
   }
 
   const {
     code: codeInput,
+    role: roleInput,
+    initialPassword,
     prefix,
     firstName,
     lastName,
@@ -376,16 +387,41 @@ export async function createEmployee(input: unknown): Promise<EmployeeLifecycleO
   if (otHolidayMultiplierValue === undefined) return lifecycleFailure("invalid", "Invalid holiday OT multiplier");
   if (workHoursPerDayValue === undefined) return lifecycleFailure("invalid", "Invalid work hours per day");
   if (weeklyHolidaysValue === undefined) return lifecycleFailure("invalid", "weeklyHolidays must contain unique weekday numbers from 0 to 6");
-  if (typeof codeInput !== "string" || !/^\d{4}$/.test(codeInput.trim())) {
+  let targetRole: Role = "employee";
+  if (roleInput !== undefined && roleInput !== null && roleInput !== "") {
+    if (!isRole(roleInput)) return lifecycleFailure("invalid", "role must be employee, hr, or executive");
+    targetRole = roleInput;
+  }
+  if (targetRole !== "employee" && options.canAssignRole === false) {
+    return lifecycleFailure("invalid", "คุณไม่มีสิทธิ์กำหนดบทบาทนี้");
+  }
+
+  const rawCode = codeInput == null
+    ? ""
+    : typeof codeInput === "string"
+      ? codeInput.trim()
+      : null;
+  if (rawCode === null) {
+    return lifecycleFailure("invalid", "รหัสพนักงานต้องเป็นตัวเลข 4 หลัก");
+  }
+  if (targetRole !== "executive" && !/^\d{4}$/.test(rawCode)) {
+    return lifecycleFailure("invalid", "code must be exactly 4 digits");
+  }
+  if (targetRole === "executive" && rawCode !== "" && !/^\d{4}$/.test(rawCode)) {
     return lifecycleFailure("invalid", "code must be exactly 4 digits");
   }
 
-  const employeeCode = codeInput.trim();
+  const employeeCode: string | null = rawCode === "" ? null : rawCode;
+  const rawInitialPassword = typeof initialPassword === "string" ? initialPassword.trim() : "";
+  if (employeeCode === null && rawInitialPassword.length < 4) {
+    return lifecycleFailure("invalid", "กรุณากำหนดรหัสผ่านเริ่มต้นอย่างน้อย 4 ตัวอักษรสำหรับผู้บริหารที่ไม่มีรหัสพนักงาน");
+  }
+  const initialPlainPassword = employeeCode ?? rawInitialPassword;
   const employeeEmail = email.trim().toLowerCase();
   const managerIdValue = managerId != null && managerId !== "" ? managerId as string : null;
 
   const [codeConflict, missingLookup] = await Promise.all([
-    findEmployeeCodeConflict(employeeCode),
+    employeeCode ? findEmployeeCodeConflict(employeeCode) : Promise.resolve(null),
     missingEmployeeLookup({
       departmentId: departmentIdValue,
       positionId: positionIdValue,
@@ -435,16 +471,16 @@ export async function createEmployee(input: unknown): Promise<EmployeeLifecycleO
   };
 
   try {
-    const passwordHash = await hashPassword(employeeCode);
+    const passwordHash = await hashPassword(initialPlainPassword);
     const employeeId = await db.transaction(async (tx) => {
-      const defaultEmployeePermissions = await getStoredPermissionsForRole("employee", tx);
+      const defaultRolePermissions = await getStoredPermissionsForRole(targetRole, tx);
       const [inserted] = await tx.insert(employees).values(values).returning({ id: employees.id });
       await tx.insert(users).values({
         employeeId: inserted.id,
         email: employeeEmail,
         passwordHash,
-        role: "employee",
-        permissions: defaultEmployeePermissions,
+        role: targetRole,
+        permissions: defaultRolePermissions,
         mustChangePassword: true,
       });
       return inserted.id;
@@ -452,7 +488,7 @@ export async function createEmployee(input: unknown): Promise<EmployeeLifecycleO
     return { ok: true, value: await fetchEmployeeItemById(employeeId, true) };
   } catch (error) {
     if (isUniqueViolation(error)) {
-      const conflict = await findEmployeeCodeConflict(employeeCode);
+      const conflict = employeeCode ? await findEmployeeCodeConflict(employeeCode) : null;
       return lifecycleFailure("conflict", conflict ?? uniqueViolationMessage(error));
     }
     if (isForeignKeyViolation(error)) {
@@ -466,17 +502,38 @@ const WRITABLE_STRING_FIELDS = ["prefix", "nickname", "citizenId", "firstNameEn"
 
 // Employee edits and linked account email changes share one validation and
 // transaction boundary.
-export async function updateEmployee(id: string, input: unknown): Promise<EmployeeLifecycleOutcome<EmployeeItemDto | null>> {
+export async function updateEmployee(
+  id: string,
+  input: unknown,
+  options: { canAssignRole?: boolean } = {},
+): Promise<EmployeeLifecycleOutcome<EmployeeItemDto | null>> {
   const [existing] = await db.select({
     id: employees.id,
     code: employees.code,
     startDate: employees.startDate,
     endDate: employees.endDate,
     deletedAt: employees.deletedAt,
-  }).from(employees).where(eq(employees.id, id)).limit(1);
+    userId: users.id,
+    userRole: users.role,
+  })
+    .from(employees)
+    .leftJoin(users, eq(users.employeeId, employees.id))
+    .where(eq(employees.id, id))
+    .limit(1);
   if (!existing) return lifecycleFailure("not-found", "Not found");
   if (typeof input !== "object" || input === null) return lifecycleFailure("invalid", "Invalid request body");
   const body = input as Record<string, unknown>;
+
+  let requestedRole: Role | undefined;
+  if ("role" in body && body.role !== undefined && body.role !== null && body.role !== "") {
+    if (!isRole(body.role)) return lifecycleFailure("invalid", "role must be employee, hr, or executive");
+    if (options.canAssignRole === false && body.role !== normalizeRole(existing.userRole)) {
+      return lifecycleFailure("invalid", "คุณไม่มีสิทธิ์เปลี่ยนบทบาทผู้ใช้");
+    }
+    requestedRole = body.role;
+  }
+  const currentRole = normalizeRole(existing.userRole);
+  const effectiveRole: Role = requestedRole ?? currentRole;
 
   const values: Record<string, unknown> = {};
   if ("baseSalary" in body) {
@@ -549,10 +606,17 @@ export async function updateEmployee(id: string, input: unknown): Promise<Employ
     values.email = normalizedEmail;
   }
   if ("code" in body) {
-    if (typeof body.code !== "string" || !/^\d{4}$/.test(body.code.trim())) {
+    if (body.code == null || (typeof body.code === "string" && body.code.trim() === "")) {
+      values.code = null;
+    } else if (typeof body.code === "string" && /^\d{4}$/.test(body.code.trim())) {
+      values.code = body.code.trim();
+    } else {
       return lifecycleFailure("invalid", "code must be exactly 4 digits");
     }
-    values.code = body.code.trim();
+  }
+  const effectiveCode = "code" in body ? (values.code as string | null) : existing.code;
+  if (effectiveRole !== "executive" && !effectiveCode) {
+    return lifecycleFailure("invalid", "รหัสพนักงาน 4 หลักจำเป็นสำหรับบทบาทพนักงานและ HR");
   }
   for (const field of WRITABLE_STRING_FIELDS) {
     if (field === "email") continue;
@@ -591,50 +655,94 @@ export async function updateEmployee(id: string, input: unknown): Promise<Employ
     lookupIds.managerId = managerIdValue;
   }
 
-  const checkLinkedAccount = requiresLinkedAccount || typeof values.email === "string";
-  const [codeConflict, missingLookup, linkedAccountExists] = await Promise.all([
+  const linkedAccountExists = existing.userId != null;
+  const [codeConflict, missingLookup] = await Promise.all([
     typeof values.code === "string" ? findEmployeeCodeConflict(values.code, id) : Promise.resolve(null),
     missingEmployeeLookup(lookupIds),
-    checkLinkedAccount ? hasRows(db.select({ id: users.id }).from(users).where(eq(users.employeeId, id)).limit(1)) : Promise.resolve(false),
   ]);
 
   if (requiresLinkedAccount && linkedAccountExists) return lifecycleFailure("invalid", "Email is required for an employee with a login account");
   if (codeConflict) return lifecycleFailure("conflict", codeConflict);
   if (missingLookup) return lifecycleFailure("invalid", `${missingLookup} does not exist`);
 
-  if (Object.keys(values).length === 0) {
+  const roleChanged = requestedRole !== undefined && requestedRole !== currentRole && linkedAccountExists;
+  if (Object.keys(values).length === 0 && !roleChanged) {
     return { ok: true, value: await fetchEmployeeItemById(id, true) };
   }
 
-  const newUserPasswordHash = typeof values.email === "string" && existing.deletedAt === null && !linkedAccountExists
-    ? await hashPassword(typeof values.code === "string" ? values.code : existing.code)
+  const rawInitialPassword = typeof body.initialPassword === "string" ? body.initialPassword.trim() : "";
+  const effectiveInitialPassword = effectiveCode ?? rawInitialPassword;
+  const willAutoProvisionUser = typeof values.email === "string" && existing.deletedAt === null && !linkedAccountExists;
+  if (willAutoProvisionUser && effectiveInitialPassword.length < 4) {
+    return lifecycleFailure("invalid", "กรุณากำหนดรหัสผ่านเริ่มต้นอย่างน้อย 4 ตัวอักษรสำหรับผู้บริหารที่ไม่มีรหัสพนักงาน");
+  }
+
+  const newUserPasswordHash = willAutoProvisionUser
+    ? await hashPassword(effectiveInitialPassword)
     : null;
 
+  const hasEmployeeColumnChanges = Object.keys(values).length > 0;
   const updatedAt = new Date();
-  values.updatedAt = updatedAt;
+  if (hasEmployeeColumnChanges) {
+    values.updatedAt = updatedAt;
+  }
   try {
+    let conflictFailure: EmployeeLifecycleFailure | null = null;
     await db.transaction(async (tx) => {
-      await tx.update(employees).set(values).where(eq(employees.id, id));
+      let roleUpdate: { role: Role; permissions: string[] } | null = null;
+      if (roleChanged && requestedRole && existing.userId) {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(74821931)`);
+        const activeAccounts = await tx
+          .select({ id: users.id, permissions: users.permissions })
+          .from(users)
+          .where(eq(users.isActive, true));
+        const targetAccount = activeAccounts.find((account) => account.id === existing.userId);
+        const nextPermissions = await getStoredPermissionsForRole(requestedRole, tx);
+        const removesLastManager = targetAccount
+          && hasPermission(targetAccount.permissions, "users.permissions.manage")
+          && !nextPermissions.includes("users.permissions.manage")
+          && !activeAccounts.some((account) => account.id !== existing.userId && hasPermission(account.permissions, "users.permissions.manage"));
+        if (removesLastManager) {
+          conflictFailure = lifecycleFailure("conflict", "At least one active user must keep permission management access");
+          return;
+        }
+        roleUpdate = { role: requestedRole, permissions: nextPermissions };
+      }
+
+      if (hasEmployeeColumnChanges) {
+        await tx.update(employees).set(values).where(eq(employees.id, id));
+      }
       if (typeof values.email === "string") {
         if (linkedAccountExists) {
-          await tx.update(users).set({ email: values.email, updatedAt }).where(eq(users.employeeId, id));
+          await tx.update(users).set({
+            email: values.email,
+            ...(roleUpdate ? { role: roleUpdate.role, permissions: roleUpdate.permissions } : {}),
+            updatedAt,
+          }).where(eq(users.employeeId, id));
         } else if (existing.deletedAt === null && newUserPasswordHash) {
-          const defaultEmployeePermissions = await getStoredPermissionsForRole("employee", tx);
+          const defaultRolePermissions = await getStoredPermissionsForRole(effectiveRole, tx);
           await tx
             .insert(users)
             .values({
               employeeId: id,
               email: values.email,
               passwordHash: newUserPasswordHash,
-              role: "employee",
-              permissions: defaultEmployeePermissions,
+              role: effectiveRole,
+              permissions: defaultRolePermissions,
               mustChangePassword: true,
               isActive: true,
             })
             .onConflictDoNothing();
         }
+      } else if (roleUpdate) {
+        await tx.update(users).set({
+          role: roleUpdate.role,
+          permissions: roleUpdate.permissions,
+          updatedAt,
+        }).where(eq(users.employeeId, id));
       }
     });
+    if (conflictFailure) return conflictFailure;
   } catch (error) {
     if (isUniqueViolation(error)) {
       const conflict = typeof values.code === "string" ? await findEmployeeCodeConflict(values.code, id) : null;

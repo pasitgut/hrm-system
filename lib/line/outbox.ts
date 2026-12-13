@@ -22,7 +22,7 @@ export async function enqueueLeaveChange(tx: Transaction, id: string, action: st
     const stats = action === "pending" ? await getLeaveStatistics(tx, leave.employeeId, Number(year)) : null;
     for (const approver of approvers) {
       if (!approver.uid || !hasPermission(approver.permissions, "leave.approve")) continue;
-      const message = action === "pending" ? buildAdminLeaveRequestFlex({ reference, id, version: leave.revision, name, type: leave.type, start: leave.startOn, end: leave.endOn, session: leave.session === "full" ? "ลาเต็มวัน" : leave.session === "am" ? "ลาครึ่งวันเช้า" : "ลาครึ่งวันบ่าย", reason: leave.reason || "ไม่ได้ระบุเหตุผล", employeeCode: leave.code, channel, year, stats: stats! }) : { type: "text", text: `🔔 ใบลาแถวที่ (L${reference}) ของคุณ ${name} ได้ถูกผู้ขอยกเลิกรายการแล้ว` };
+      const message = action === "pending" ? buildAdminLeaveRequestFlex({ reference, id, version: leave.revision, name, type: leave.type, start: leave.startOn, end: leave.endOn, session: leave.session === "full" ? "ลาเต็มวัน" : leave.session === "am" ? "ลาครึ่งวันเช้า" : "ลาครึ่งวันบ่าย", reason: leave.reason || "ไม่ได้ระบุเหตุผล", employeeCode: leave.code ?? "-", channel, year, stats: stats! }) : { type: "text", text: `🔔 ใบลาแถวที่ (L${reference}) ของคุณ ${name} ได้ถูกผู้ขอยกเลิกรายการแล้ว` };
       await enqueue(tx, `leave:${id}:${action}:${approver.uid}`, "line.message", { to: approver.uid, employeeId: approver.employeeId, permission: "leave.approve", messages: [message] });
     }
   }

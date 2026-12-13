@@ -253,7 +253,7 @@ export function OtSummaryView({ refreshKey = 0, mode = undefined }) {
                 <tr key={row.employeeId} className="border-b border-border last:border-0 hover:bg-accent">
                   <td className="px-3 py-3 text-xs font-medium leading-5 text-foreground">
                     <button type="button" className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={() => setDrillEmployeeId(row.employeeId)}>
-                      {row.employeeName} <span className="text-muted-foreground">({row.employeeCode})</span>
+                      {row.employeeName}{row.employeeCode ? <> <span className="text-muted-foreground">({row.employeeCode})</span></> : null}
                     </button>
                   </td>
                   {canViewPayrollFormula ? <td className="whitespace-nowrap px-3 py-3 text-right text-xs tabular-nums text-foreground">{formatMoney(row.baseSalary)}</td> : null}
@@ -304,7 +304,7 @@ export function OtSummaryView({ refreshKey = 0, mode = undefined }) {
                   className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <strong className="block text-sm font-medium leading-5 text-foreground">{row.employeeName}</strong>
-                  <span className="text-xs leading-4 text-muted-foreground">{row.employeeCode}</span>
+                  <span className="text-xs leading-4 text-muted-foreground">{row.employeeCode || "-"}</span>
                 </button>
                 {canViewPayrollFormula ? (
                   <IconButton
@@ -363,7 +363,7 @@ export function OtSummaryView({ refreshKey = 0, mode = undefined }) {
         open={Boolean(rateEditTarget)}
         onClose={closeRateEditor}
         title="แก้ไขเรท OT พนักงาน"
-        description={rateEditTarget ? `${rateEditTarget.employeeCode} · ${rateEditTarget.employeeName}` : ""}
+        description={rateEditTarget ? `${rateEditTarget.employeeCode ? `${rateEditTarget.employeeCode} · ` : ""}${rateEditTarget.employeeName}` : ""}
         size="sm"
         footer={(
           <>

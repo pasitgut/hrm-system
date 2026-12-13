@@ -8,6 +8,8 @@ export type EmployeePayrollItem = {
   enabled: boolean;
 };
 
+export type EmployeePayrollPaymentMethod = "auto" | "transfer" | "cash";
+
 export type EmployeePayrollData = {
   bankName: string;
   bankBranch: string;
@@ -17,6 +19,10 @@ export type EmployeePayrollData = {
   payslipLanguage: "th" | "en";
   doNotPrintPayslip: boolean;
   socialSecurityEnabled: boolean;
+  dailyRate: number;
+  paymentMethod: EmployeePayrollPaymentMethod;
+  hideCodeInSummary: boolean;
+  defaultRemark: string;
   incomeItems: EmployeePayrollItem[];
   deductionItems: EmployeePayrollItem[];
 };
@@ -59,6 +65,10 @@ export function createDefaultEmployeePayrollData(): EmployeePayrollData {
     payslipLanguage: "th",
     doNotPrintPayslip: false,
     socialSecurityEnabled: true,
+    dailyRate: 0,
+    paymentMethod: "auto",
+    hideCodeInSummary: false,
+    defaultRemark: "",
     incomeItems: DEFAULT_INCOME_ITEMS.map((item) => ({ ...item })),
     deductionItems: DEFAULT_DEDUCTION_ITEMS.map((item) => ({ ...item })),
   };
@@ -127,6 +137,14 @@ export function normalizeEmployeePayrollData(value: unknown): EmployeePayrollDat
     payslipLanguage: data.payslipLanguage === "en" ? "en" : defaults.payslipLanguage,
     doNotPrintPayslip: typeof data.doNotPrintPayslip === "boolean" ? data.doNotPrintPayslip : defaults.doNotPrintPayslip,
     socialSecurityEnabled: typeof data.socialSecurityEnabled === "boolean" ? data.socialSecurityEnabled : defaults.socialSecurityEnabled,
+    dailyRate: typeof data.dailyRate === "number" && Number.isFinite(data.dailyRate) && data.dailyRate >= 0
+      ? data.dailyRate
+      : defaults.dailyRate,
+    paymentMethod: data.paymentMethod === "transfer" || data.paymentMethod === "cash"
+      ? data.paymentMethod
+      : defaults.paymentMethod,
+    hideCodeInSummary: typeof data.hideCodeInSummary === "boolean" ? data.hideCodeInSummary : defaults.hideCodeInSummary,
+    defaultRemark: typeof data.defaultRemark === "string" ? data.defaultRemark.trim().slice(0, 200) : defaults.defaultRemark,
     incomeItems: normalizeItems(data.incomeItems, defaults.incomeItems),
     deductionItems: normalizeItems(data.deductionItems, defaults.deductionItems),
   };

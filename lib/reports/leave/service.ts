@@ -36,7 +36,7 @@ export async function listLeaveReportEmployees() {
   }
   return rows.map((row) => ({
     id: row.id,
-    code: row.code,
+    code: row.code ?? "",
     name: `${row.firstName} ${row.lastName}`.trim(),
     departmentName: row.departmentName ?? "ไม่ระบุแผนก",
   }));
@@ -58,7 +58,7 @@ export async function getOwnLeaveReportEmployee(employeeId: string) {
   if (!row) return null;
   return {
     id: row.id,
-    code: row.code,
+    code: row.code ?? "",
     name: `${row.firstName} ${row.lastName}`.trim(),
     departmentName: row.departmentName ?? "ไม่ระบุแผนก",
   };
@@ -137,6 +137,7 @@ export async function createLeaveReportModel(input: LeaveReportExportInput, scop
 
   const reportEmployees: LeaveReportEmployee[] = employeeRows.map((employee) => ({
     ...employee,
+    code: employee.code ?? "",
     departmentName: employee.departmentName ?? "ไม่ระบุแผนก",
     positionName: employee.positionName ?? "ไม่ระบุตำแหน่ง",
   }));

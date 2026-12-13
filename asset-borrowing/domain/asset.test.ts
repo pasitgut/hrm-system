@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  assetCreateInputSchema,
+  assetRequestSchema,
   canEditAgreement,
   canExportAgreementDocument,
   canSignAgreementAsEmployee,
   canTransitionAssetStatus,
   agreementParticipantForSignatureBox,
+  isSameEmployeeIdentity,
   nextAgreementStatus,
   parseAssetItems,
   serializeAssetItems,
@@ -100,5 +103,58 @@ describe('Agreement signing policy', () => {
     const employeeSigned = boxes.map((box) => (box.id === 'employee' ? { ...box, status: 'signed' as const } : box));
     expect(canExportAgreementDocument(employeeSigned)).toBe(true);
     expect(canExportAgreementDocument(employeeSigned.map((box) => ({ ...box, status: 'signed' as const })))).toBe(true);
+  });
+
+  it('prevents two no-code executives from matching via empty employee codes', () => {
+    const execA = '11111111-1111-4111-8111-111111111111';
+    const execB = '22222222-2222-4222-8222-222222222222';
+
+    expect(isSameEmployeeIdentity({ employeeCode: '' }, { employeeCode: '' })).toBe(false);
+    expect(isSameEmployeeIdentity({ employeeId: execA, employeeCode: '' }, { employeeId: execB, employeeCode: '' })).toBe(false);
+    expect(isSameEmployeeIdentity({ employeeId: execA, employeeCode: '' }, { employeeId: execA, employeeCode: '' })).toBe(true);
+    expect(canSignAgreementAsEmployee(true, '', '', execA, execB)).toBe(false);
+    expect(canSignAgreementAsEmployee(true, '', '', execA, execA)).toBe(true);
+
+    expect(() => assetCreateInputSchema.parse({
+      id: 'AS-1',
+      borrowerEmployeeId: execA,
+      formDate: new Date(),
+      employeeName: 'ผู้บริหาร ก',
+      department: 'บริหาร',
+      position: 'กรรมการ',
+      employeeCode: '',
+      reason: '',
+      fromDate: new Date(),
+      toDate: null,
+      items: 'โน้ตบุ๊ก|1|',
+      remarks: '',
+      imageUrl: '',
+      additionalImages: [],
+    })).not.toThrow();
+
+    expect(() => assetRequestSchema.parse({
+      id: 'AS-1',
+      borrowerEmployeeId: execA,
+      formDate: new Date(),
+      employeeName: 'ผู้บริหาร ก',
+      department: 'บริหาร',
+      position: 'กรรมการ',
+      employeeCode: '',
+      reason: '',
+      fromDate: new Date(),
+      toDate: null,
+      items: 'โน้ตบุ๊ก|1|',
+      remarks: '',
+      status: 'pending',
+      statusLabel: 'รอ',
+      approvedBorrowBy: '',
+      returnInspector: '',
+      approvedReturnBy: '',
+      imageUrl: '',
+      seen: false,
+      additionalImages: [],
+      approvedBorrowDate: null,
+      agreement: null,
+    })).not.toThrow();
   });
 });

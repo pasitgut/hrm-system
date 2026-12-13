@@ -39,6 +39,7 @@ export function PayrollEmployeeEditDialog({
   const [deductions, setDeductions] = useState({});
   const [workingDays, setWorkingDays] = useState("");
   const [dailyRate, setDailyRate] = useState("");
+  const [ot1xHours, setOt1xHours] = useState("");
   const [ot1xAmount, setOt1xAmount] = useState("0");
   const [weekdayOtAmount, setWeekdayOtAmount] = useState("0");
   const [holidayOtAmount, setHolidayOtAmount] = useState("0");
@@ -53,6 +54,7 @@ export function PayrollEmployeeEditDialog({
     setDeductions(buildInitialAmounts(STANDARD_DEDUCTION_COLUMNS, row.deductionBreakdown));
     setWorkingDays(row.workingDays == null ? "" : String(row.workingDays));
     setDailyRate(row.dailyRate ? String(row.dailyRate) : "");
+    setOt1xHours(row.ot1xHours ? String(row.ot1xHours) : "");
     setOt1xAmount(String(row.ot1xAmount ?? 0));
     setWeekdayOtAmount(String(row.weekdayOtAmount ?? 0));
     setHolidayOtAmount(String(row.holidayOtAmount ?? 0));
@@ -68,18 +70,37 @@ export function PayrollEmployeeEditDialog({
     return round2(days * rate);
   }, [workingDays, dailyRate]);
 
+  const hourlyRate = useMemo(() => {
+    const workHours = Number(row?.workHoursPerDay || 8);
+    if (workHours <= 0) return 0;
+    const salary = Number(incomes.INT001 || 0);
+    if (salary > 0) return salary / 30 / workHours;
+    const rate = dailyRate.trim() === "" ? 0 : toNonNegativeNumber(dailyRate);
+    if (rate > 0) return rate / workHours;
+    return 0;
+  }, [row?.workHoursPerDay, incomes.INT001, dailyRate]);
+
   const totals = useMemo(() => {
     const standardIncomeTotal = STANDARD_INCOME_COLUMNS.reduce((sum, col) => sum + Number(incomes[col.code] || 0), 0);
-    const incomeTotal = round2(standardIncomeTotal + dailyWagePreview);
-    const deductionTotal = round2(
-      STANDARD_DEDUCTION_COLUMNS.reduce((sum, col) => sum + Number(deductions[col.code] || 0), 0),
-    );
+    const baseStandardIncome = STANDARD_INCOME_COLUMNS.reduce((sum, col) => sum + Number(row?.incomeBreakdown?.[col.code] || 0), 0);
+    const extraCustomIncome = row?.incomeTotal != null
+      ? round2(Math.max(0, row.incomeTotal - baseStandardIncome - Number(row.dailyWageTotal || 0)))
+      : 0;
+    const incomeTotal = round2(standardIncomeTotal + dailyWagePreview + extraCustomIncome);
+
+    const standardDeductionTotal = STANDARD_DEDUCTION_COLUMNS.reduce((sum, col) => sum + Number(deductions[col.code] || 0), 0);
+    const baseStandardDeduction = STANDARD_DEDUCTION_COLUMNS.reduce((sum, col) => sum + Number(row?.deductionBreakdown?.[col.code] || 0), 0);
+    const extraCustomDeduction = row?.deductionTotal != null
+      ? round2(Math.max(0, row.deductionTotal - baseStandardDeduction))
+      : 0;
+    const deductionTotal = round2(standardDeductionTotal + extraCustomDeduction);
+
     return {
       incomeTotal,
       deductionTotal,
       netPay: round2(incomeTotal - deductionTotal),
     };
-  }, [incomes, deductions, dailyWagePreview]);
+  }, [incomes, deductions, dailyWagePreview, row]);
 
   if (!row) return null;
 
@@ -88,18 +109,32 @@ export function PayrollEmployeeEditDialog({
     const safeVal = Number.isFinite(num) && num >= 0 ? num : 0;
     setIncomes((prev) => ({ ...prev, [code]: safeVal }));
     if (code === "INT002") {
-      setOtSplitTouched(false);
+      setOtSplitTouched(true);
+      setOt1xHours("");
       setOt1xAmount("0");
       setWeekdayOtAmount(String(safeVal));
       setHolidayOtAmount("0");
     }
   }
 
+  function handleOt1xHoursChange(raw) {
+    setOt1xHours(raw);
+    setOtSplitTouched(true);
+    const hrs = raw.trim() === "" ? 0 : toNonNegativeNumber(raw);
+    const next1xAmt = hourlyRate > 0 ? round2(hrs * hourlyRate) : toNonNegativeNumber(ot1xAmount);
+    setOt1xAmount(String(next1xAmt));
+    const sum = round2(next1xAmt + toNonNegativeNumber(weekdayOtAmount) + toNonNegativeNumber(holidayOtAmount));
+    setIncomes((prev) => ({ ...prev, INT002: sum }));
+  }
+
   function handleOtSplitChange(kind, raw) {
     const next1x = kind === "ot1x" ? raw : ot1xAmount;
     const next15x = kind === "ot15x" ? raw : weekdayOtAmount;
     const next2x = kind === "ot2x" ? raw : holidayOtAmount;
-    if (kind === "ot1x") setOt1xAmount(raw);
+    if (kind === "ot1x") {
+      setOt1xHours("");
+      setOt1xAmount(raw);
+    }
     if (kind === "ot15x") setWeekdayOtAmount(raw);
     if (kind === "ot2x") setHolidayOtAmount(raw);
     setOtSplitTouched(true);
@@ -148,6 +183,7 @@ export function PayrollEmployeeEditDialog({
       ...(dailyRateTouched ? { dailyRate: parsedDailyRate } : {}),
       ...(otSplitTouched
         ? {
+            ot1xHours: ot1xHours.trim() === "" ? null : toNonNegativeNumber(ot1xHours),
             ot1xAmount: toNonNegativeNumber(ot1xAmount),
             weekdayOtAmount: toNonNegativeNumber(weekdayOtAmount),
             holidayOtAmount: toNonNegativeNumber(holidayOtAmount),
@@ -164,7 +200,7 @@ export function PayrollEmployeeEditDialog({
       onClose={onClose}
       size="lg"
       className="max-w-4xl"
-      title={`พนักงาน (${row.code} : ${row.name})`}
+      title={row.code ? `พนักงาน (${row.code} : ${row.name})` : `พนักงาน (${row.name})`}
       description={`${row.department || "ไม่ระบุแผนก"} · ปรับปรุงรายการรายได้และรายหักประจำงวด (ไม่แก้ฐานข้อมูลหลักในโปรไฟล์พนักงาน)`}
       footer={(
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
@@ -242,9 +278,11 @@ export function PayrollEmployeeEditDialog({
           ) : null}
         </div>
 
-        <div className="grid gap-3 rounded-md border border-border bg-muted/20 p-3 sm:grid-cols-2 lg:grid-cols-6">
+        <div className="grid gap-3 rounded-md border border-border bg-muted/20 p-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="space-y-1 text-xs">
-            <span className="block font-medium text-muted-foreground">ค่าแรงวันละ (บาท)</span>
+            <span className="block font-medium text-muted-foreground">
+              ค่าแรงวันละ (บาท){dailyWagePreview > 0 ? ` · รวม ${formatBaht(dailyWagePreview)}` : ""}
+            </span>
             <input
               type="number"
               min="0"
@@ -256,6 +294,19 @@ export function PayrollEmployeeEditDialog({
                 setDailyRateTouched(true);
               }}
               placeholder="0.00"
+              className="h-9 w-full rounded-sm border border-input bg-background px-2 text-right text-xs tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:bg-muted disabled:opacity-70"
+            />
+          </label>
+          <label className="space-y-1 text-xs">
+            <span className="block font-medium text-muted-foreground">OT x1 (ชม.)</span>
+            <input
+              type="number"
+              min="0"
+              step="0.5"
+              disabled={locked || busy}
+              value={ot1xHours}
+              onChange={(event) => handleOt1xHoursChange(event.target.value)}
+              placeholder="0"
               className="h-9 w-full rounded-sm border border-input bg-background px-2 text-right text-xs tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:bg-muted disabled:opacity-70"
             />
           </label>
@@ -272,7 +323,9 @@ export function PayrollEmployeeEditDialog({
             />
           </label>
           <label className="space-y-1 text-xs">
-            <span className="block font-medium text-muted-foreground">OT x1.5 (บาท)</span>
+            <span className="block font-medium text-muted-foreground">
+              OT x1.5 (บาท){row.weekdayOtHours > 0 ? ` · ${row.weekdayOtHours} ชม.` : ""}
+            </span>
             <input
               type="number"
               min="0"
@@ -284,7 +337,9 @@ export function PayrollEmployeeEditDialog({
             />
           </label>
           <label className="space-y-1 text-xs">
-            <span className="block font-medium text-muted-foreground">OT x2 (บาท)</span>
+            <span className="block font-medium text-muted-foreground">
+              OT x2 (บาท){row.holidayOtHours > 0 ? ` · ${row.holidayOtHours} ชม.` : ""}
+            </span>
             <input
               type="number"
               min="0"
@@ -308,7 +363,7 @@ export function PayrollEmployeeEditDialog({
               <SelectItem id="cash">เงินสด</SelectItem>
             </Select>
           </div>
-          <label className="space-y-1 text-xs">
+          <label className="space-y-1 text-xs sm:col-span-2">
             <span className="block font-medium text-muted-foreground">หมายเหตุ (ใบสรุปจ่าย)</span>
             <input
               type="text"
@@ -339,7 +394,12 @@ export function PayrollEmployeeEditDialog({
                 {STANDARD_INCOME_COLUMNS.map((col) => (
                   <tr key={col.code} className="border-b border-border last:border-b-0">
                     <td className="px-3 py-1.5 font-mono text-[11px] text-muted-foreground">{col.code}</td>
-                    <td className="px-3 py-1.5 font-medium text-foreground">{col.label}</td>
+                    <td className="px-3 py-1.5 font-medium text-foreground">
+                      {col.label}
+                      {col.code === "license" ? (
+                        <span className="ml-1 text-[11px] font-normal text-muted-foreground">(ค่าใบกว)</span>
+                      ) : null}
+                    </td>
                     <td className="px-3 py-1.5">
                       <input
                         type="number"

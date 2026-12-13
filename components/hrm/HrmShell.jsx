@@ -9,9 +9,11 @@ import {
   RiDashboardLine,
   RiDatabase2Line,
   RiArchiveLine,
+  RiErrorWarningLine,
   RiFileChartLine,
   RiFileTextLine,
   RiLogoutBoxRLine,
+  RiMessage2Line,
   RiMoneyDollarCircleLine,
   RiMoonLine,
   RiMenu2Line,
@@ -21,6 +23,7 @@ import {
   RiSidebarFoldLine,
   RiSidebarUnfoldLine,
   RiSunLine,
+  RiTeamLine,
   RiTimerLine,
   RiTaskLine,
   RiUploadCloud2Line,
@@ -217,11 +220,14 @@ export default function HrmShell({
           : pathname === "/documents" ? "documents"
             : pathname === "/approvals" ? "approvals"
               : pathname === "/reports" ? "reports"
-                : pathname.startsWith("/settings/permissions") ? "permissions"
-                  : pathname.startsWith("/settings/admin-data") ? "admin_data"
-                    : pathname.startsWith("/settings/import") ? "import"
-                      : pathname === "/settings" ? "settings"
-                        : "overview";
+                : pathname === "/meetings" || pathname?.startsWith("/meetings/") ? "meetings"
+                  : pathname === "/feedback" || pathname?.startsWith("/feedback/") ? "feedback"
+                    : pathname === "/internal-errors" || pathname?.startsWith("/internal-errors/") ? "internal_errors"
+                      : pathname.startsWith("/settings/permissions") ? "permissions"
+                        : pathname.startsWith("/settings/admin-data") ? "admin_data"
+                          : pathname.startsWith("/settings/import") ? "import"
+                            : pathname === "/settings" ? "settings"
+                              : "overview";
   const groups = useMemo(() => {
     const nextGroups = baseGroups.map((group) => ({
       ...group,
@@ -244,6 +250,22 @@ export default function HrmShell({
       workGroup?.items.push({ key: "approvals", label: "รออนุมัติ", icon: RiShieldCheckLine, href: "/approvals" });
     }
     const visibleGroups = nextGroups.filter((group) => group.items.length > 0);
+    const meetingItems = [];
+    if (canAccessPage(permissions, "meetings")) {
+      meetingItems.push({ key: "meetings", label: "การประชุม", icon: RiTeamLine, href: "/meetings" });
+    }
+    if (canAccessPage(permissions, "feedback")) {
+      meetingItems.push({ key: "feedback", label: "ฟีดแบคลูกค้า", icon: RiMessage2Line, href: "/feedback" });
+    }
+    if (canAccessPage(permissions, "internal_errors")) {
+      meetingItems.push({ key: "internal_errors", label: "ความผิดพลาดภายใน", icon: RiErrorWarningLine, href: "/internal-errors" });
+    }
+    if (meetingItems.length > 0) {
+      visibleGroups.push({
+        label: "การประชุมและฟีดแบค",
+        items: meetingItems,
+      });
+    }
     const systemItems = [];
     if (canAccessPage(permissions, "settings")) {
       systemItems.push({ key: "settings", label: "ตั้งค่า", icon: RiSettings4Line, href: "/settings" });
@@ -294,13 +316,27 @@ export default function HrmShell({
     setDarkMode(next);
   }
 
+  // Public meeting join links never render HRM chrome, even for signed-in visitors.
+  if (pathname?.startsWith("/join/")) {
+    return <>{children}</>;
+  }
+
   // Login and forced password setup are standalone screens without app chrome.
   if (!user || user.mustChangePassword) {
     return <>{children}</>;
   }
 
-  // Agreement editing uses its own full-screen document workspace.
-  if (pathname.startsWith("/assets/agreements/") || pathname.startsWith("/assets/requests/")) {
+  // Agreement editing and meeting/feedback workspaces use their own full-screen layout.
+  if (
+    pathname?.startsWith("/assets/agreements/")
+    || pathname?.startsWith("/assets/requests/")
+    || pathname === "/meetings"
+    || pathname?.startsWith("/meetings/")
+    || pathname === "/feedback"
+    || pathname?.startsWith("/feedback/")
+    || pathname === "/internal-errors"
+    || pathname?.startsWith("/internal-errors/")
+  ) {
     return (
       <IntegrationProvider value={integrations}>
         <RoleContext.Provider value={roleContextValue}>{children}</RoleContext.Provider>

@@ -19,6 +19,7 @@ export interface AssetImageUploadGateway {
 export interface AssetRepository {
   listAll(): Promise<AssetRequest[]>;
   listForEmployee(employeeCode: string): Promise<AssetRequest[]>;
+  listForEmployeeId?(employeeId: string): Promise<AssetRequest[]>;
   listForAgreementParticipant(
     participant: AssetAgreementParticipant,
     employeeCode: string,

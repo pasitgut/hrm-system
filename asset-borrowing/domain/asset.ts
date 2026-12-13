@@ -101,13 +101,30 @@ export function canTransitionAssetStatus(current: AssetStatus, next: Exclude<Ass
   return false;
 }
 
+export function isSameEmployeeIdentity(
+  actor: { employeeId?: string | null; employeeCode?: string | null },
+  borrower: { employeeId?: string | null; employeeCode?: string | null },
+): boolean {
+  if (actor.employeeId && borrower.employeeId) {
+    return actor.employeeId === borrower.employeeId;
+  }
+  const actorCode = actor.employeeCode?.trim().toLowerCase() ?? "";
+  const borrowerCode = borrower.employeeCode?.trim().toLowerCase() ?? "";
+  return Boolean(actorCode && borrowerCode && actorCode === borrowerCode);
+}
+
 export function canSignAgreementAsEmployee(
   actorIsAdmin: boolean,
   actorEmployeeCode: string,
   borrowerEmployeeCode: string,
+  actorEmployeeId?: string | null,
+  borrowerEmployeeId?: string | null,
 ): boolean {
   if (!actorIsAdmin) return true;
-  return actorEmployeeCode.trim().toLowerCase() === borrowerEmployeeCode.trim().toLowerCase();
+  return isSameEmployeeIdentity(
+    { employeeId: actorEmployeeId, employeeCode: actorEmployeeCode },
+    { employeeId: borrowerEmployeeId, employeeCode: borrowerEmployeeCode },
+  );
 }
 
 export function canEditAgreement(
@@ -167,11 +184,12 @@ export function matchesAssetAgreementFilter(entry: AssetRequest, filter: AssetAg
 export const assetRequestSchema = z.object({
   id: z.string().trim().min(1),
   agreementId: z.string().uuid().nullable().default(null),
+  borrowerEmployeeId: z.string().uuid().optional(),
   formDate: z.date(),
   employeeName: z.string().trim().min(1),
   department: z.string().trim(),
   position: z.string().trim(),
-  employeeCode: z.string().trim().min(1),
+  employeeCode: z.string().trim(),
   reason: z.string().trim(),
   fromDate: z.date(),
   toDate: z.date().nullable(),
@@ -194,11 +212,12 @@ export type AssetRequest = z.infer<typeof assetRequestSchema>;
 
 export const assetCreateInputSchema = z.object({
   id: z.string().trim().min(1),
+  borrowerEmployeeId: z.string().uuid().optional(),
   formDate: z.date(),
   employeeName: z.string().trim().min(1),
   department: z.string().trim(),
   position: z.string().trim(),
-  employeeCode: z.string().trim().min(1),
+  employeeCode: z.string().trim(),
   reason: z.string().trim(),
   fromDate: z.date(),
   toDate: z.date().nullable(),

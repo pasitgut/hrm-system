@@ -125,7 +125,7 @@ async function companySummary(month: string, start: Date, end: Date, includeComp
       entry = {
         employeeId: row.employeeId,
         employeeName: `${row.employeeFirstName} ${row.employeeLastName}`.trim(),
-        employeeCode: row.employeeCode,
+        employeeCode: row.employeeCode ?? "",
         baseSalary: row.baseSalary,
         otWeekdayMultiplier: row.otWeekdayMultiplier,
         otHolidayMultiplier: row.otHolidayMultiplier,

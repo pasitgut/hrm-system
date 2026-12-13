@@ -6,11 +6,12 @@ import {
   RiCalendarCheckLine,
   RiDownload2Line,
   RiEditLine,
+  RiEyeLine,
   RiFileExcel2Line,
-  RiFilePdf2Line,
   RiLock2Line,
   RiLockUnlockLine,
   RiSearchLine,
+  RiTableLine,
   RiUpload2Line,
 } from "@remixicon/react";
 import { HrmDialog } from "@/components/hrm/HrmDialog";
@@ -19,8 +20,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectItem } from "@/components/ui/select";
+import { buildPayrollSummarySheetModel } from "@/lib/payroll/summary-sheet-model";
 import { STANDARD_DEDUCTION_COLUMNS, STANDARD_INCOME_COLUMNS } from "@/lib/payroll/types";
 import { cn } from "@/lib/utils";
+import { PayrollSummarySheetTable } from "./PayrollSummarySheetTable";
 import { formatHours, formatMoney } from "./payrollFormat";
 
 function formatCellMoney(value) {
@@ -50,6 +53,9 @@ function parseDelimitedImport(text, rows) {
     incomeColLookup.set(col.label, col.code);
     incomeColLookup.set(col.shortLabel, col.code);
   }
+  incomeColLookup.set("ค่าใบกว", "license");
+  incomeColLookup.set("ใบกว", "license");
+
   const deductionColLookup = new Map();
   for (const col of STANDARD_DEDUCTION_COLUMNS) {
     deductionColLookup.set(col.code.toLowerCase(), col.code);
@@ -65,30 +71,86 @@ function parseDelimitedImport(text, rows) {
     if (!code || !validCodes.has(code)) continue;
     const incomes = {};
     const deductions = {};
-    let workingDays;
+    const extra = {};
+    let hasAnyField = false;
+
     headers.forEach((header, idx) => {
       if (idx === codeIdx) return;
-      const rawVal = (cells[idx] ?? "").replaceAll(",", "").trim();
-      if (rawVal === "" || rawVal === "-") return;
-      const num = Number(rawVal);
-      if (!Number.isFinite(num) || num < 0) return;
+      const rawText = (cells[idx] ?? "").trim();
+      if (rawText === "" || rawText === "-") return;
       const hLower = header.toLowerCase();
-      if (hLower === "workingdays" || header === "วันทำงาน") {
-        workingDays = num;
+
+      if (hLower === "remark" || header === "หมายเหตุ") {
+        extra.remark = rawText.slice(0, 200);
+        hasAnyField = true;
         return;
       }
+      if (hLower === "paymentmethod" || header === "วิธีจ่ายเงิน") {
+        const lowerVal = rawText.toLowerCase();
+        if (lowerVal === "cash" || rawText === "เงินสด") {
+          extra.paymentMethod = "cash";
+          hasAnyField = true;
+        } else if (lowerVal === "transfer" || rawText.includes("โอน") || lowerVal.includes("payroll")) {
+          extra.paymentMethod = "transfer";
+          hasAnyField = true;
+        }
+        return;
+      }
+
+      const rawVal = rawText.replaceAll(",", "").trim();
+      const num = Number(rawVal);
+      if (!Number.isFinite(num) || num < 0) return;
+
+      if (hLower === "workingdays" || header === "วันทำงาน" || header === "จน.วันที่ทำงาน") {
+        extra.workingDays = num;
+        hasAnyField = true;
+        return;
+      }
+      if (hLower === "dailyrate" || header === "ค่าแรงวันละ" || header === "วันละ") {
+        extra.dailyRate = num;
+        hasAnyField = true;
+        return;
+      }
+      if (hLower === "ot1xhours" || hLower === "ot x1 (ชม.)") {
+        extra.ot1xHours = num;
+        hasAnyField = true;
+        return;
+      }
+      if (hLower === "ot1x" || hLower === "ot1xamount" || hLower === "ot x1") {
+        extra.ot1xAmount = num;
+        hasAnyField = true;
+        return;
+      }
+      if (hLower === "ot15x" || hLower === "weekdayotamount" || hLower === "ot x1.5") {
+        extra.weekdayOtAmount = num;
+        hasAnyField = true;
+        return;
+      }
+      if (hLower === "ot2x" || hLower === "holidayotamount" || hLower === "ot x2") {
+        extra.holidayOtAmount = num;
+        hasAnyField = true;
+        return;
+      }
+
       const incCode = incomeColLookup.get(header) ?? incomeColLookup.get(hLower);
       if (incCode) {
         incomes[incCode] = num;
+        hasAnyField = true;
         return;
       }
       const dedCode = deductionColLookup.get(header) ?? deductionColLookup.get(hLower);
       if (dedCode) {
         deductions[dedCode] = num;
+        hasAnyField = true;
       }
     });
-    if (Object.keys(incomes).length > 0 || Object.keys(deductions).length > 0 || workingDays !== undefined) {
-      imported.push({ code, incomes, deductions, ...(workingDays !== undefined ? { workingDays } : {}) });
+    if (hasAnyField) {
+      imported.push({
+        code,
+        ...(Object.keys(incomes).length > 0 ? { incomes } : {}),
+        ...(Object.keys(deductions).length > 0 ? { deductions } : {}),
+        ...extra,
+      });
     }
   }
   if (imported.length === 0) {
@@ -109,13 +171,14 @@ export function PayrollSheetTab({
   onReopenPeriod,
   onRecalculatePeriod,
   onExportRegister,
-  onExportSummaryPdf,
+  onPreviewSummaryPdf,
   onExportSummaryXlsx,
   onSaveWorkingDays,
   onBulkImportOverrides,
 }) {
   const [search, setSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("all");
+  const [tableView, setTableView] = useState("matrix");
 
   // Working days modal
   const [workingDaysOpen, setWorkingDaysOpen] = useState(false);
@@ -172,6 +235,11 @@ export function PayrollSheetTab({
     return { otHours, netPay, incomeTotal, deductionTotal, incomeSums, deductionSums };
   }, [filteredRows]);
 
+  const summarySheetModel = useMemo(() => {
+    if (!payroll) return null;
+    return buildPayrollSummarySheetModel({ ...payroll, rows: filteredRows });
+  }, [payroll, filteredRows]);
+
   function openWorkingDaysModal() {
     const initial = {};
     for (const row of rows) {
@@ -200,16 +268,28 @@ export function PayrollSheetTab({
     const headers = [
       "รหัสพนักงาน",
       "ชื่อ-นามสกุล",
+      "ค่าแรงวันละ",
       "วันทำงาน",
+      "OT x1",
+      "OT x1.5",
+      "OT x2",
       ...STANDARD_INCOME_COLUMNS.map((c) => c.label),
       ...STANDARD_DEDUCTION_COLUMNS.map((c) => c.label),
+      "วิธีจ่ายเงิน",
+      "หมายเหตุ",
     ];
     const sampleRows = rows.map((row) => [
       row.code,
       row.name,
+      row.dailyRate || "",
       row.workingDays ?? "",
+      row.ot1xAmount || 0,
+      row.weekdayOtAmount || 0,
+      row.holidayOtAmount || 0,
       ...STANDARD_INCOME_COLUMNS.map((c) => row.incomeBreakdown?.[c.code] ?? 0),
       ...STANDARD_DEDUCTION_COLUMNS.map((c) => row.deductionBreakdown?.[c.code] ?? 0),
+      row.paymentMethod === "cash" ? "เงินสด" : "โอน",
+      row.remark || "",
     ]);
     const csv = `\uFEFF${[headers, ...sampleRows].map((r) => r.join(",")).join("\r\n")}\r\n`;
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -300,11 +380,13 @@ export function PayrollSheetTab({
                   type="button"
                   size="sm"
                   variant="outline"
-                  leadingIcon={RiFilePdf2Line}
+                  leadingIcon={RiEyeLine}
                   disabled={loading || busy || Boolean(downloadingKey) || rows.length === 0}
-                  onClick={onExportSummaryPdf}
+                  onClick={() => onPreviewSummaryPdf?.(
+                    departmentFilter !== "all" ? { departments: [departmentFilter] } : {},
+                  )}
                 >
-                  {downloadingKey === "summary-pdf" ? "กำลังสร้าง PDF…" : "ใบสรุปจ่าย (PDF)"}
+                  ใบสรุปจ่าย (PDF)
                 </Button>
                 <Button
                   type="button"
@@ -349,6 +431,39 @@ export function PayrollSheetTab({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="group"
+              aria-label="รูปแบบตาราง"
+              className="inline-flex rounded-md border border-border bg-muted/40 p-0.5"
+            >
+              <button
+                type="button"
+                onClick={() => setTableView("matrix")}
+                aria-pressed={tableView === "matrix"}
+                className={cn(
+                  "inline-flex min-h-8 items-center gap-1 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  tableView === "matrix"
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <RiTableLine className="size-3.5" aria-hidden="true" />
+                ตาราง 16 คอลัมน์
+              </button>
+              <button
+                type="button"
+                onClick={() => setTableView("summary")}
+                aria-pressed={tableView === "summary"}
+                className={cn(
+                  "inline-flex min-h-8 items-center gap-1 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  tableView === "summary"
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                ใบสรุปจ่าย (TJARUSCH)
+              </button>
+            </div>
             <div className="w-40">
               <Select
                 aria-label="กรองตามแผนก"
@@ -378,6 +493,16 @@ export function PayrollSheetTab({
         </div>
       </Card>
 
+      {tableView === "summary" ? (
+        <PayrollSummarySheetTable
+          model={summarySheetModel}
+          editable={canOperate && !isLocked}
+          onSelectEmployee={(empId) => {
+            const target = rows.find((item) => item.employeeId === empId);
+            if (target) onEditRow?.(target);
+          }}
+        />
+      ) : (
       <Card className="min-w-0 overflow-hidden">
         <div className="hrm-table-shell border-y-0">
           <table className="hrm-data-table min-w-[1650px]">
@@ -444,7 +569,7 @@ export function PayrollSheetTab({
                         แก้ไข
                       </Button>
                     </td>
-                    <td className="font-mono text-xs tabular-nums">{row.code}</td>
+                    <td className="font-mono text-xs tabular-nums">{row.code || "-"}</td>
                     <td>
                       <div className="min-w-0">
                         <span className="font-medium text-foreground">{row.name}</span>
@@ -519,6 +644,7 @@ export function PayrollSheetTab({
           </table>
         </div>
       </Card>
+      )}
 
       {/* บันทึกจำนวนวันทำงานรายงวด */}
       <HrmDialog
@@ -545,14 +671,33 @@ export function PayrollSheetTab({
                 <tr className="border-b border-border bg-muted/50 text-muted-foreground">
                   <th className="px-3 py-2 text-left font-medium">รหัส</th>
                   <th className="px-3 py-2 text-left font-medium">พนักงาน</th>
-                  <th className="w-32 px-3 py-2 text-right font-medium">จำนวนวันทำงาน</th>
+                  <th className="px-3 py-2 text-center font-medium">ประเภท</th>
+                  <th className="px-3 py-2 text-right font-medium">ค่าแรงวันละ</th>
+                  <th className="w-28 px-3 py-2 text-right font-medium">จำนวนวันทำงาน</th>
+                  <th className="px-3 py-2 text-right font-medium">ค่าแรงรายวันรวม</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
+                {rows.map((row) => {
+                  const rawDays = workingDaysDraft[row.employeeId] ?? "";
+                  const parsedDays = rawDays.trim() === "" ? null : Number(rawDays);
+                  const previewWage = parsedDays != null && Number.isFinite(parsedDays) && parsedDays >= 0 && row.dailyRate > 0
+                    ? Math.round((parsedDays * row.dailyRate + Number.EPSILON) * 100) / 100
+                    : null;
+                  return (
                   <tr key={row.employeeId} className="border-b border-border last:border-b-0">
-                    <td className="px-3 py-1.5 font-mono text-muted-foreground">{row.code}</td>
+                    <td className="px-3 py-1.5 font-mono text-muted-foreground">{row.code || "-"}</td>
                     <td className="px-3 py-1.5 font-medium text-foreground">{row.name}</td>
+                    <td className="px-3 py-1.5 text-center">
+                      {row.isDailyEmployee || row.dailyRate > 0 ? (
+                        <Badge color="info" variant="caption">รายวัน</Badge>
+                      ) : (
+                        <span className="text-muted-foreground">รายเดือน</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-1.5 text-right tabular-nums text-muted-foreground">
+                      {row.dailyRate > 0 ? formatMoney(row.dailyRate) : "—"}
+                    </td>
                     <td className="px-3 py-1.5">
                       <input
                         type="number"
@@ -560,15 +705,19 @@ export function PayrollSheetTab({
                         min="0"
                         max="31"
                         placeholder="—"
-                        value={workingDaysDraft[row.employeeId] ?? ""}
+                        value={rawDays}
                         onChange={(event) =>
                           setWorkingDaysDraft((prev) => ({ ...prev, [row.employeeId]: event.target.value }))
                         }
                         className="h-8 w-full rounded-sm border border-input bg-background px-2 text-right tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       />
                     </td>
+                    <td className="px-3 py-1.5 text-right font-medium tabular-nums text-foreground">
+                      {previewWage != null ? formatMoney(previewWage) : "—"}
+                    </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

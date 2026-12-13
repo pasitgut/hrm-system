@@ -315,7 +315,7 @@ export function SalarySlipsTab({
   const previewSummary = useMemo(() => {
     if (!previewRows) return null;
     const valid = previewRows.filter((row) => row.data && row.errors.length === 0);
-    const employeeCodes = new Set(valid.map((row) => row.data.code));
+    const employeeCodes = new Set(valid.map((row) => row.data.code || row.data.name));
     const monthsFound = [...new Set(valid.map((row) => `${row.data.month}/${row.data.year + 543}`))];
     const issueCount = previewRows.filter((row) => row.errors.length > 0 || row.warnings.length > 0).length;
     return {
@@ -510,7 +510,7 @@ export function SalarySlipsTab({
                         <div>
                           <span className="font-medium text-foreground">{row.name}</span>
                           <span className="block text-xs text-muted-foreground">
-                            {row.code} · {row.department || "ไม่ระบุแผนก"}
+                            {row.code ? `${row.code} · ` : ""}{row.department || "ไม่ระบุแผนก"}
                           </span>
                         </div>
                       </TableCell>

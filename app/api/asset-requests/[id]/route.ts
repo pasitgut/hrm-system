@@ -63,6 +63,7 @@ async function requestContext(request: NextRequest, id: string) {
   if (isSystemAdminSession(user)) {
     return {
       user,
+      borrowerEmployeeId: row.borrowerEmployeeId,
       employee: { code: "ADMIN", name: SYSTEM_ADMIN_DISPLAY_NAME, lastName: "" },
       repository: new DrizzleAssetRepository(null, SYSTEM_ADMIN_DISPLAY_NAME),
     } as const;
@@ -73,7 +74,12 @@ async function requestContext(request: NextRequest, id: string) {
     lastName: employees.lastName,
   }).from(employees).where(eq(employees.id, user.employeeId));
   if (!employee) return { response: jsonError(404, "Employee not found") } as const;
-  return { user, employee, repository: new DrizzleAssetRepository(user.employeeId) } as const;
+  return {
+    user,
+    borrowerEmployeeId: row.borrowerEmployeeId,
+    employee: { ...employee, code: employee.code ?? "" },
+    repository: new DrizzleAssetRepository(user.employeeId),
+  } as const;
 }
 
 export const GET = withApiAuth(async (request: NextRequest, context: RouteContext) => {
@@ -142,7 +148,7 @@ export const PATCH = withApiAuth(async (request: NextRequest, context: RouteCont
       if (next === "rejected" && assetFormOnly && (entry.status !== "pending" || entry.agreement?.status !== "waitingAdmin")) {
         return jsonError(409, "Asset Form can only be rejected while awaiting approval");
       }
-      if (next === "returnPending" && entry.employeeCode.toLowerCase() !== auth.employee.code.toLowerCase()) return jsonError(403, "Only the borrower can request a return");
+      if (next === "returnPending" && auth.borrowerEmployeeId !== auth.user.employeeId) return jsonError(403, "Only the borrower can request a return");
       if (next === "returnPending" && entry.agreement && entry.agreement.status !== "completed") return jsonError(409, "The agreement must be completed before requesting a return");
       if (next === "returned" && !candidate.data.returnInspection.trim()) return jsonError(400, "Return inspection is required");
       if (next === "returned" && entry.agreement && !assetFormOnly && !hasBothReturnSignatures(entry.agreement)) {
@@ -160,6 +166,7 @@ export const PATCH = withApiAuth(async (request: NextRequest, context: RouteCont
         signer: signer as AssetAgreementParticipant,
         signatureData,
         actorName,
+        actorEmployeeId: auth.user.employeeId,
         actorEmployeeCode: auth.employee.code,
         actorIsAdmin: canManageAssets(auth.user.permissions),
         actorCanManageRequests: manager,
@@ -175,6 +182,7 @@ export const PATCH = withApiAuth(async (request: NextRequest, context: RouteCont
         signer: input.signer,
         signatureData,
         actorName,
+        actorEmployeeId: auth.user.employeeId,
         actorEmployeeCode: auth.employee.code,
         actorCanManageRequests: manager,
         storeSignature: async (value) => value,

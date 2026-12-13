@@ -104,7 +104,9 @@ export async function replaceDatabaseFromSheetMigration(
       db.select({ id: employees.id, code: employees.code }).from(employees),
       db.select({ employeeId: users.employeeId }).from(users),
     ]);
-    const existingEmpIdByCode = new Map(existingEmpRows.map((row) => [row.code, row.id]));
+    const existingEmpIdByCode = new Map(
+      existingEmpRows.flatMap((row) => (row.code ? [[row.code, row.id] as const] : [])),
+    );
     const employeeIdsWithUser = new Set(existingUserRows.map((row) => row.employeeId));
 
     for (const emp of parsed.data.employees) {
@@ -158,17 +160,17 @@ export async function replaceDatabaseFromSheetMigration(
 
       type ExistingEmpEntry = {
         id: string;
-        code: string;
+        code: string | null;
         firstName: string;
         lastName: string;
         email: string | null;
         deletedAt: Date | null;
       };
       const empByCode = new Map<string, ExistingEmpEntry>(
-        existingEmpRows.map((row) => [row.code, row]),
+        existingEmpRows.flatMap((row) => (row.code ? [[row.code, row] as const] : [])),
       );
       const employeeIdByCode = new Map<string, string>(
-        existingEmpRows.map((row) => [row.code, row.id]),
+        existingEmpRows.flatMap((row) => (row.code ? [[row.code, row.id] as const] : [])),
       );
       const userByEmployeeId = new Map(
         existingUserRows.map((row) => [row.employeeId, { ...row }]),
@@ -454,6 +456,7 @@ export async function replaceDatabaseFromSheetMigration(
                 deletedAt: employees.deletedAt,
               });
             for (const row of insertedStubs) {
+              if (!row.code) continue;
               empByCode.set(row.code, row);
               employeeIdByCode.set(row.code, row.id);
               employeesInserted += 1;

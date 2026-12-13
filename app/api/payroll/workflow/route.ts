@@ -13,6 +13,7 @@ const overrideSchema = z.object({
   deductions: z.record(z.string(), nonNegativeMoney).optional(),
   workingDays: z.number().finite().min(0).max(366).nullable().optional(),
   dailyRate: nonNegativeMoney.nullable().optional(),
+  ot1xHours: z.number().finite().min(0).max(744).nullable().optional(),
   ot1xAmount: nonNegativeMoney.nullable().optional(),
   weekdayOtAmount: nonNegativeMoney.nullable().optional(),
   holidayOtAmount: nonNegativeMoney.nullable().optional(),
@@ -60,6 +61,13 @@ const workflowBodySchema = z.object({
         incomes: z.record(z.string(), nonNegativeMoney).optional(),
         deductions: z.record(z.string(), nonNegativeMoney).optional(),
         workingDays: z.number().finite().min(0).max(366).nullable().optional(),
+        dailyRate: nonNegativeMoney.nullable().optional(),
+        ot1xHours: z.number().finite().min(0).max(744).nullable().optional(),
+        ot1xAmount: nonNegativeMoney.nullable().optional(),
+        weekdayOtAmount: nonNegativeMoney.nullable().optional(),
+        holidayOtAmount: nonNegativeMoney.nullable().optional(),
+        paymentMethod: z.enum(["transfer", "cash"]).optional(),
+        remark: z.string().trim().max(200).optional(),
       }),
     )
     .max(2000)
@@ -72,6 +80,8 @@ const workflowBodySchema = z.object({
       payDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       leaveCutoffDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       otCutoffDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      reportTitle: z.string().trim().max(120).optional(),
+      departmentOrder: z.array(z.string().trim().min(1).max(100)).max(100).optional(),
     })
     .optional(),
 });

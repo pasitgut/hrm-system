@@ -91,14 +91,14 @@ export const POST = withApiAuth(async (request: NextRequest) => {
       .from(employees)
       .leftJoin(departments, eq(employees.departmentId, departments.id));
 
-    const existingEmployees = existingEmployeeRows.map((row) => ({
+    const existingEmployees = existingEmployeeRows.flatMap((row) => (row.code ? [{
       code: row.code,
       firstName: row.firstName,
       lastName: row.lastName,
       email: row.email,
       department: row.department,
       isFormer: row.deletedAt !== null,
-    }));
+    }] : []));
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const parsed = await parseAppSheetWorkbook(buffer, { existingEmployees });
@@ -116,7 +116,7 @@ export const POST = withApiAuth(async (request: NextRequest) => {
         db.select({ value: count() }).from(workTrackingRecords),
       ]);
 
-      const existingCodeSet = new Set(existingEmployeeRows.map((row) => row.code));
+      const existingCodeSet = new Set(existingEmployeeRows.flatMap((row) => (row.code ? [row.code] : [])));
       const formerStubCodeSet = new Set(
         parsed.data.employees.filter((emp) => emp.isFormerStub).map((emp) => emp.code),
       );

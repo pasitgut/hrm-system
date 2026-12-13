@@ -89,4 +89,37 @@ describe("employee payroll data normalization", () => {
       { code: "SYS001", label: "กองทุนประกันสังคม", amount: 875, unit: "period", enabled: true },
     ]);
   });
+
+  it("provides defaults and validates dailyRate, paymentMethod, hideCodeInSummary, and defaultRemark", () => {
+    const defaults = createDefaultEmployeePayrollData();
+    expect(defaults.dailyRate).toBe(0);
+    expect(defaults.paymentMethod).toBe("auto");
+    expect(defaults.hideCodeInSummary).toBe(false);
+    expect(defaults.defaultRemark).toBe("");
+
+    const invalidFallback = normalizeEmployeePayrollData({
+      dailyRate: -100,
+      paymentMethod: "crypto",
+      hideCodeInSummary: "yes",
+      defaultRemark: "   ",
+    });
+    expect(invalidFallback.dailyRate).toBe(0);
+    expect(invalidFallback.paymentMethod).toBe("auto");
+    expect(invalidFallback.hideCodeInSummary).toBe(false);
+    expect(invalidFallback.defaultRemark).toBe("");
+
+    const valid = normalizeEmployeePayrollData({
+      dailyRate: 650,
+      paymentMethod: "cash",
+      hideCodeInSummary: true,
+      defaultRemark: "  จ่ายเงินสดหน้าไซต์  ",
+    });
+    expect(valid.dailyRate).toBe(650);
+    expect(valid.paymentMethod).toBe("cash");
+    expect(valid.hideCodeInSummary).toBe(true);
+    expect(valid.defaultRemark).toBe("จ่ายเงินสดหน้าไซต์");
+
+    const transfer = normalizeEmployeePayrollData({ paymentMethod: "transfer" });
+    expect(transfer.paymentMethod).toBe("transfer");
+  });
 });

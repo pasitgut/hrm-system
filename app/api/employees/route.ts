@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireApiUser, withApiAuth } from "@/lib/auth/dal";
 import { canManageEmployeeCompensation, canViewEmployeeCompensation } from "@/lib/auth/rolePermissionAccess";
-import { canCreateEmployees, canOffboardEmployees, canViewEmployeeProfiles } from "@/lib/auth/permissions";
+import { canCreateEmployees, canManageUserPermissions, canOffboardEmployees, canViewEmployeeProfiles } from "@/lib/auth/permissions";
 import {
   EMPLOYEE_COMPENSATION_FIELDS,
   createEmployee,
@@ -43,10 +43,15 @@ export const POST = withApiAuth(async (request: NextRequest) => {
   }
 
   if (typeof body !== "object" || body === null || Array.isArray(body)) return jsonError(400, "Invalid request body");
-  const includesCompensation = EMPLOYEE_COMPENSATION_FIELDS.some((field) => field in body);
+  const payload = body as Record<string, unknown>;
+  const canAssignRole = canManageUserPermissions(user.permissions);
+  if ("role" in payload && payload.role !== undefined && payload.role !== null && payload.role !== "" && payload.role !== "employee" && !canAssignRole) {
+    return jsonError(403, "User permission management access required to assign this role");
+  }
+  const includesCompensation = EMPLOYEE_COMPENSATION_FIELDS.some((field) => field in payload);
   if (includesCompensation && !canManageEmployeeCompensation(user)) {
     return jsonError(403, "Compensation management permission required");
   }
 
-  return employeeLifecycleResponse(await createEmployee(body), 201, canViewEmployeeCompensation(user));
+  return employeeLifecycleResponse(await createEmployee(payload, { canAssignRole }), 201, canViewEmployeeCompensation(user));
 });

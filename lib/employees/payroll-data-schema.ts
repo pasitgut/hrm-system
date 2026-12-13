@@ -17,6 +17,10 @@ export const employeePayrollDataSchema = z.object({
   payslipLanguage: z.enum(["th", "en"]),
   doNotPrintPayslip: z.boolean(),
   socialSecurityEnabled: z.boolean().default(true),
+  dailyRate: z.number().finite().min(0).max(10_000_000).default(0),
+  paymentMethod: z.enum(["auto", "transfer", "cash"]).default("auto"),
+  hideCodeInSummary: z.boolean().default(false),
+  defaultRemark: z.string().trim().max(200).default(""),
   incomeItems: z.array(payrollItemSchema).max(50),
   deductionItems: z.array(payrollItemSchema).max(50),
 });

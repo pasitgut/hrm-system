@@ -105,7 +105,11 @@ export function PayrollKpiRow({ payroll, loading = false, onlyNeedsReview = fals
           {loading ? "—" : formatCompactBaht(summary?.netTotal ?? 0)}
         </p>
         <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-          {loading ? "…" : `โอน ${formatThaiDate(payroll?.payDate)}`}
+          {loading
+            ? "…"
+            : (summary?.cashNetTotal ?? 0) > 0
+              ? `โอน Payroll ${formatCompactBaht(summary.directPayrollTotal)} · เงินสด ${formatCompactBaht(summary.cashNetTotal)}`
+              : `โอน ${formatThaiDate(payroll?.payDate)}`}
         </p>
       </Card>
 

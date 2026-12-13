@@ -132,7 +132,7 @@ export const ADMIN_TABLES: readonly AdminTableDef[] = [
     requireCodeConfirm: true,
     cascadeWarning: "การลบพนักงานถาวรจะลบบัญชีผู้ใช้ คำขอ OT คำขอลา คำขอยืมทรัพย์สิน เอกสาร และกิจกรรมปฏิทินที่ผูกกับพนักงานคนนี้ทั้งหมด",
     fields: [
-      { key: "code", label: "รหัสพนักงาน (4 หลัก)", type: "text", required: true, creatable: true, editable: true, showInTable: true, placeholder: "เช่น 1001" },
+      { key: "code", label: "รหัสพนักงาน (4 หลัก, เว้นว่างได้สำหรับผู้บริหาร)", type: "text", nullable: true, creatable: true, editable: true, showInTable: true, placeholder: "เช่น 1001 (เว้นว่างได้สำหรับผู้บริหาร)" },
       { key: "prefix", label: "คำนำหน้า", type: "text", nullable: true, creatable: true, editable: true },
       { key: "firstName", label: "ชื่อ", type: "text", required: true, creatable: true, editable: true, showInTable: true },
       { key: "lastName", label: "นามสกุล", type: "text", required: true, creatable: true, editable: true, showInTable: true },

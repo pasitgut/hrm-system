@@ -18,7 +18,7 @@ function mapIncomeLabelToSlipKey(label: string): string {
   if (label.includes("เบี้ยขยัน")) return "attendance_bonus";
   if (label.includes("โบนัส")) return "bonus";
   if (label.includes("ที่พัก")) return "housing";
-  if (label.includes("ใบประกอบวิชาชีพ")) return "license";
+  if (label.includes("ใบประกอบวิชาชีพ") || /ใบ\s*กว/.test(label)) return "license";
   if (label.includes("โทรศัพท์")) return "phone";
   return "compensation";
 }

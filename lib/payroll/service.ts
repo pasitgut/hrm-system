@@ -219,6 +219,13 @@ export type BulkImportOverrideRow = {
   incomes?: Partial<Record<string, number>>;
   deductions?: Partial<Record<string, number>>;
   workingDays?: number | null;
+  dailyRate?: number | null;
+  ot1xHours?: number | null;
+  ot1xAmount?: number | null;
+  weekdayOtAmount?: number | null;
+  holidayOtAmount?: number | null;
+  paymentMethod?: "transfer" | "cash";
+  remark?: string;
 };
 
 export type UpdatePayrollWorkflowInput = {
@@ -313,6 +320,7 @@ export async function updatePayrollWorkflow(input: UpdatePayrollWorkflowInput): 
         ...(input.override?.deductions ? { deductions: { ...prevEntry.deductions, ...input.override.deductions } } : {}),
         ...(input.override && "workingDays" in input.override ? { workingDays: input.override.workingDays } : {}),
         ...(input.override && "dailyRate" in input.override ? { dailyRate: input.override.dailyRate } : {}),
+        ...(input.override && "ot1xHours" in input.override ? { ot1xHours: input.override.ot1xHours } : {}),
         ...(input.override && "ot1xAmount" in input.override ? { ot1xAmount: input.override.ot1xAmount } : {}),
         ...(input.override && "weekdayOtAmount" in input.override ? { weekdayOtAmount: input.override.weekdayOtAmount } : {}),
         ...(input.override && "holidayOtAmount" in input.override ? { holidayOtAmount: input.override.holidayOtAmount } : {}),
@@ -350,7 +358,10 @@ export async function updatePayrollWorkflow(input: UpdatePayrollWorkflowInput): 
     case "bulk_import_overrides": {
       ensureUnlocked();
       const livePayroll = await createPayroll(year, month, { includePreviousComparison: false, ignoreSnapshot: true });
-      const idByCode = new Map(livePayroll.rows.map((row) => [row.code, row.employeeId]));
+      const idByCode = new Map<string, string>();
+      for (const row of livePayroll.rows) {
+        if (row.code.trim()) idByCode.set(row.code.trim(), row.employeeId);
+      }
       const validIds = new Set(livePayroll.rows.map((row) => row.employeeId));
       let matched = 0;
 
@@ -368,6 +379,13 @@ export async function updatePayrollWorkflow(input: UpdatePayrollWorkflowInput): 
           ...(item.incomes ? { incomes: { ...prevEntry.incomes, ...item.incomes } } : {}),
           ...(item.deductions ? { deductions: { ...prevEntry.deductions, ...item.deductions } } : {}),
           ...(item.workingDays !== undefined ? { workingDays: item.workingDays } : {}),
+          ...(item.dailyRate !== undefined ? { dailyRate: item.dailyRate } : {}),
+          ...(item.ot1xHours !== undefined ? { ot1xHours: item.ot1xHours } : {}),
+          ...(item.ot1xAmount !== undefined ? { ot1xAmount: item.ot1xAmount } : {}),
+          ...(item.weekdayOtAmount !== undefined ? { weekdayOtAmount: item.weekdayOtAmount } : {}),
+          ...(item.holidayOtAmount !== undefined ? { holidayOtAmount: item.holidayOtAmount } : {}),
+          ...(item.paymentMethod !== undefined ? { paymentMethod: item.paymentMethod } : {}),
+          ...(item.remark !== undefined ? { remark: item.remark } : {}),
           updatedAt: now.toISOString(),
         };
       }

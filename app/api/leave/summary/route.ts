@@ -128,7 +128,7 @@ async function companySummary() {
       entry = {
         employeeId: row.employeeId,
         employeeName: `${row.employeeFirstName} ${row.employeeLastName}`.trim(),
-        employeeCode: row.employeeCode,
+        employeeCode: row.employeeCode ?? "",
         approvedDays: 0,
         pendingDays: 0,
         requestCount: 0,

@@ -11,9 +11,20 @@ export function formatThaiDate(value) {
 
 function validateEmployeeForm(form, employee, canEditProfile, canEditCompensation) {
   if (canEditProfile) {
+    const isExecutive = form.role === "executive";
+    const trimmedCode = (form.code || "").trim();
     if (!form.firstName.trim() || !form.lastName.trim()) return "กรุณากรอกชื่อและนามสกุล";
-    if (!/^\d{4}$/.test(form.code.trim())) return "กรุณากำหนดรหัสพนักงานเป็นตัวเลข 4 หลัก เช่น 2603";
+    if (!isExecutive && !/^\d{4}$/.test(trimmedCode)) return "กรุณากำหนดรหัสพนักงานเป็นตัวเลข 4 หลัก เช่น 2603";
+    if (isExecutive && trimmedCode && !/^\d{4}$/.test(trimmedCode)) return "หากระบุรหัสพนักงาน ต้องเป็นตัวเลข 4 หลัก เช่น 2603";
     if (!employee && !form.email.trim()) return "กรุณากรอกอีเมลเพื่อใช้เป็นชื่อเข้าสู่ระบบของพนักงาน";
+    if (
+      isExecutive
+      && !trimmedCode
+      && (!employee || (!employee.email && form.email.trim()))
+      && (form.initialPassword || "").trim().length < 4
+    ) {
+      return "กรุณากำหนดรหัสผ่านเริ่มต้นอย่างน้อย 4 ตัวอักษรสำหรับผู้บริหารที่ไม่มีรหัสพนักงาน";
+    }
     if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return "รูปแบบอีเมลไม่ถูกต้อง";
     if (!form.startDate) return "กรุณากรอกวันที่เริ่มงาน";
     if (employee && !employee.isActive && !form.endDate) return "กรุณาระบุวันที่สิ้นสุดการทำงาน";
@@ -24,6 +35,10 @@ function validateEmployeeForm(form, employee, canEditProfile, canEditCompensatio
     if (!Number.isFinite(Number(form.otWeekdayMultiplier)) || Number(form.otWeekdayMultiplier) <= 0) return "เรท OT วันธรรมดาต้องมากกว่า 0";
     if (!Number.isFinite(Number(form.otHolidayMultiplier)) || Number(form.otHolidayMultiplier) <= 0) return "เรท OT วันหยุดต้องมากกว่า 0";
     if (!Number.isFinite(Number(form.workHoursPerDay)) || Number(form.workHoursPerDay) <= 0 || Number(form.workHoursPerDay) > 24) return "ชั่วโมงทำงานปกติต่อวันต้องมากกว่า 0 และไม่เกิน 24";
+    const dailyRateRaw = form.payrollData?.dailyRate;
+    if (dailyRateRaw !== undefined && dailyRateRaw !== "" && (!Number.isFinite(Number(dailyRateRaw)) || Number(dailyRateRaw) < 0)) {
+      return "ค่าแรงรายวันต้องเป็นตัวเลขตั้งแต่ 0 บาทขึ้นไป";
+    }
     for (const item of [...(form.payrollData?.incomeItems ?? []), ...(form.payrollData?.deductionItems ?? [])]) {
       if (item.amount !== "" && (!Number.isFinite(Number(item.amount)) || Number(item.amount) < 0)) return `จำนวนเงินของ ${item.label} ต้องเป็นตัวเลขตั้งแต่ 0 บาทขึ้นไป`;
     }
@@ -31,12 +46,18 @@ function validateEmployeeForm(form, employee, canEditProfile, canEditCompensatio
   return null;
 }
 
-function employeeRequestBody(form, employee, lookups, canEditProfile, canEditCompensation) {
+function employeeRequestBody(form, employee, lookups, canEditProfile, canEditCompensation, canAssignRole) {
   const operationalStatus = lookups.employmentStatuses.find((item) => item.name === "ปฏิบัติงาน" && item.isActive !== false)
     || lookups.employmentStatuses.find((item) => item.name !== "พ้นสภาพ" && item.isActive !== false);
 
+  const trimmedCode = (form.code || "").trim();
+  const shouldIncludeRole = canAssignRole && (!employee || (form.role && form.role !== (employee.role || "employee")));
+  const trimmedInitialPassword = (form.initialPassword || "").trim();
+
   const body = {
-    code: form.code.trim(),
+    code: trimmedCode || null,
+    ...(shouldIncludeRole ? { role: form.role || "employee" } : {}),
+    ...(trimmedInitialPassword && !trimmedCode ? { initialPassword: trimmedInitialPassword } : {}),
     prefix: form.prefix || null,
     firstName: form.firstName.trim(),
     lastName: form.lastName.trim(),
@@ -51,6 +72,10 @@ function employeeRequestBody(form, employee, lookups, canEditProfile, canEditCom
     baseSalary: form.baseSalary === "" ? null : Number(form.baseSalary),
     payrollData: form.payrollData ? {
       ...form.payrollData,
+      dailyRate: form.payrollData.dailyRate === "" || form.payrollData.dailyRate == null ? 0 : Number(form.payrollData.dailyRate),
+      paymentMethod: form.payrollData.paymentMethod || "auto",
+      hideCodeInSummary: Boolean(form.payrollData.hideCodeInSummary),
+      defaultRemark: typeof form.payrollData.defaultRemark === "string" ? form.payrollData.defaultRemark.trim() : "",
       incomeItems: form.payrollData.incomeItems.map((item) => ({ ...item, amount: item.amount === "" ? 0 : Number(item.amount) })),
       deductionItems: form.payrollData.deductionItems.map((item) => ({ ...item, amount: item.amount === "" ? 0 : Number(item.amount) })),
     } : undefined,
@@ -100,7 +125,7 @@ export function useEmployeeWorkflow({ onEmployeesChanged, onEmployeeChanged, onS
   const [offboarding, setOffboarding] = useState(false);
   const [offboardError, setOffboardError] = useState("");
 
-  async function saveEmployee({ employee, form, lookups, canEditProfile = true, canEditCompensation = true }) {
+  async function saveEmployee({ employee, form, lookups, canEditProfile = true, canEditCompensation = true, canAssignRole = false }) {
     const validationError = validateEmployeeForm(form, employee, canEditProfile, canEditCompensation);
     if (validationError) {
       setFormError(validationError);
@@ -113,7 +138,7 @@ export function useEmployeeWorkflow({ onEmployeesChanged, onEmployeeChanged, onS
       const outcome = await requestEmployeeMutation({
         url: employee ? `/api/employees/${employee.id}` : "/api/employees",
         method: employee ? "PATCH" : "POST",
-        body: employeeRequestBody(form, employee, lookups, canEditProfile, canEditCompensation),
+        body: employeeRequestBody(form, employee, lookups, canEditProfile, canEditCompensation, canAssignRole),
         fallback: "บันทึกข้อมูลพนักงานไม่สำเร็จ",
         networkAction: "บันทึกข้อมูลพนักงาน",
       });
@@ -130,7 +155,9 @@ export function useEmployeeWorkflow({ onEmployeesChanged, onEmployeeChanged, onS
       const name = `${item.firstName} ${item.lastName}`;
       const message = employee
         ? `บันทึกข้อมูล ${name} สำเร็จ`
-        : `เพิ่มพนักงาน ${name} สำเร็จ รหัส ${item.code} · รหัสผ่านเริ่มต้นคือ ${item.code} และต้องเปลี่ยนเมื่อเข้าสู่ระบบครั้งแรก`;
+        : item.code
+          ? `เพิ่มพนักงาน ${name} สำเร็จ รหัส ${item.code} · รหัสผ่านเริ่มต้นคือ ${item.code} และต้องเปลี่ยนเมื่อเข้าสู่ระบบครั้งแรก`
+          : `เพิ่มผู้บริหาร ${name} สำเร็จ (ไม่มีรหัสพนักงาน) · เข้าสู่ระบบด้วยอีเมล ${item.email} ด้วยรหัสผ่านเริ่มต้นที่กำหนดไว้ และต้องเปลี่ยนเมื่อเข้าสู่ระบบครั้งแรก`;
       if (employee) onEmployeeChanged?.(employee.id, item);
       onSuccess?.(message);
       onEmployeesChanged?.();

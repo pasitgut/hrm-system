@@ -8,6 +8,7 @@ import {
   isTaxDeduction,
   summarizePayroll,
 } from "./calculate";
+import { filterAndSortPayrollRows } from "./filter";
 import type { PayrollEmployeeInput } from "./inputs";
 
 function makeEmployee(overrides: Partial<PayrollEmployeeInput> = {}): PayrollEmployeeInput {
@@ -225,5 +226,116 @@ describe("payroll classifiers and calculation", () => {
     const execRow = buildPayrollRow(execEmp, undefined, [], { periodStart: "2026-09-01", periodEnd: "2026-09-30" });
     expect(execRow.socialSecurityAmount).toBe(0);
     expect(execRow.employerSocialSecurity).toBe(0);
+  });
+
+  it("supports daily-wage employees (0 days non-blocking, N days wage + daily OT rate, missing days blocking)", () => {
+    const dailyData = createDefaultEmployeePayrollData();
+    dailyData.dailyRate = 500;
+    dailyData.accountNumber = "";
+    dailyData.paymentMethod = "cash";
+    const dailyEmp = makeEmployee({
+      employeeId: "33333333-3333-3333-3333-333333333333",
+      code: "3635",
+      employmentTypeCode: "daily",
+      baseSalary: null,
+      workHoursPerDay: 8,
+      weekdayMultiplier: 1.5,
+      holidayMultiplier: 2,
+      payrollData: dailyData,
+    });
+
+    // Missing workingDays when dailyRate > 0 is blocking
+    const missingDaysRow = buildPayrollRow(dailyEmp, undefined, [], { periodStart: "2026-09-01", periodEnd: "2026-09-30" });
+    expect(missingDaysRow.isDailyEmployee).toBe(true);
+    expect(missingDaysRow.hasBlockingIssue).toBe(true);
+    expect(missingDaysRow.reviewIssues.some((issue) => issue.code === "unpriced_items")).toBe(true);
+    expect(missingDaysRow.netPay).toBeNull();
+
+    // 0 workingDays => non-blocking 0.00 net pay (matches row 17 in IMG_3004.jpeg)
+    const zeroDaysRow = buildPayrollRow(dailyEmp, undefined, [], {
+      periodStart: "2026-09-01",
+      periodEnd: "2026-09-30",
+      employeeOverride: { workingDays: 0 },
+    });
+    expect(zeroDaysRow.hasBlockingIssue).toBe(false);
+    expect(zeroDaysRow.dailyWageTotal).toBe(0);
+    expect(zeroDaysRow.netPay).toBe(0);
+
+    // 20 workingDays * 500 + 4h weekday OT at (500/8)*1.5 = 93.75/h => 375
+    const workedRow = buildPayrollRow(dailyEmp, { weekday: 4, holiday: 0, pending: 0, pendingCount: 0 }, [], {
+      periodStart: "2026-09-01",
+      periodEnd: "2026-09-30",
+      employeeOverride: { workingDays: 20 },
+    });
+    expect(workedRow.hasBlockingIssue).toBe(false);
+    expect(workedRow.dailyWageTotal).toBe(10000);
+    expect(workedRow.weekdayOtAmount).toBe(375);
+    expect(workedRow.incomeTotal).toBe(10375);
+  });
+
+  it("supports ot1xHours auto-calculation, explicit cash payment without missing_bank warning, and cash/direct summary split", () => {
+    const cashData = createDefaultEmployeePayrollData();
+    cashData.accountNumber = "";
+    cashData.paymentMethod = "cash";
+    const cashEmp = makeEmployee({
+      employeeId: "44444444-4444-4444-4444-444444444444",
+      code: "2424",
+      baseSalary: 12000, // 12000 / 30 / 8 = 50 / hr
+      workHoursPerDay: 8,
+      payrollData: cashData,
+    });
+    const transferRow = buildPayrollRow(
+      makeEmployee({ baseSalary: 30000 }),
+      undefined,
+      [],
+      { periodStart: "2026-09-01", periodEnd: "2026-09-30" },
+    );
+
+    const cashOt1xRow = buildPayrollRow(cashEmp, undefined, [], {
+      periodStart: "2026-09-01",
+      periodEnd: "2026-09-30",
+      employeeOverride: { ot1xHours: 10 },
+    });
+    expect(cashOt1xRow.ot1xHours).toBe(10);
+    expect(cashOt1xRow.ot1xAmount).toBe(500);
+    expect(cashOt1xRow.paymentMethod).toBe("cash");
+    expect(cashOt1xRow.reviewIssues.some((issue) => issue.code === "missing_bank")).toBe(false);
+
+    const explicitOt1xAmountRow = buildPayrollRow(cashEmp, undefined, [], {
+      periodStart: "2026-09-01",
+      periodEnd: "2026-09-30",
+      employeeOverride: { ot1xHours: 10, ot1xAmount: 777 },
+    });
+    expect(explicitOt1xAmountRow.ot1xAmount).toBe(777);
+
+    const summary = summarizePayroll([transferRow, cashOt1xRow]);
+    expect(summary.cashEmployeeCount).toBe(1);
+    expect(summary.cashNetTotal).toBe(cashOt1xRow.netPay);
+    expect(summary.directPayrollTotal).toBe(transferRow.netPay);
+    expect(summary.netTotal).toBe((transferRow.netPay ?? 0) + (cashOt1xRow.netPay ?? 0));
+  });
+
+  it("handles executives with null employee code cleanly and sorts them after coded employees", () => {
+    const execNoCode = makeEmployee({
+      employeeId: "55555555-5555-5555-5555-555555555555",
+      code: null,
+      firstName: "สุเมธ",
+      lastName: "เจตธำรงชัย",
+      baseSalary: 40000,
+    });
+    const coded = makeEmployee({
+      employeeId: "66666666-6666-6666-6666-666666666666",
+      code: "1803",
+      firstName: "จักริน",
+      lastName: "ศรีวรวงษ์",
+      baseSalary: 18900,
+    });
+
+    const execRow = buildPayrollRow(execNoCode, undefined, [], { periodStart: "2026-09-01", periodEnd: "2026-09-30" });
+    const codedRow = buildPayrollRow(coded, undefined, [], { periodStart: "2026-09-01", periodEnd: "2026-09-30" });
+
+    expect(execRow.code).toBe("");
+    const sorted = filterAndSortPayrollRows([execRow, codedRow], { sortBy: "code" });
+    expect(sorted.map((r) => r.employeeId)).toEqual([codedRow.employeeId, execRow.employeeId]);
   });
 });

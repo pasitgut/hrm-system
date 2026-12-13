@@ -11,6 +11,14 @@ export async function proxy(request: NextRequest) {
   if (pathname === "/api/line/webhook" || pathname === "/api/internal/integrations/retry") {
     return NextResponse.next();
   }
+  if (
+    pathname.startsWith("/join/")
+    || pathname.startsWith("/api/meeting/join/")
+    || pathname.startsWith("/api/meeting/app/feedback/meeting/")
+    || pathname === "/images/thome-inspector-logo.jpg"
+  ) {
+    return NextResponse.next();
+  }
   // Keep the asset implementation dormant without exposing its API routes.
   if (DISABLED_ASSET_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))) {
     return NextResponse.json({ error: "Not Found" }, { status: 404 });

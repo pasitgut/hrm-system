@@ -28,6 +28,7 @@ import { EmployeeDocumentsPanel } from "@/components/hrm/employees/EmployeeDocum
 import {
   canCreateEmployees,
   canDeleteEmployeeDocuments,
+  canManageUserPermissions,
   canOffboardEmployees,
   canShareEmployeeDocuments,
   canUpdateEmployeeProfiles,
@@ -36,6 +37,7 @@ import {
   canViewEmployeeDocuments,
 } from "@/lib/auth/permissions";
 import { canManageEmployeeCompensation } from "@/lib/auth/rolePermissionAccess";
+import { getRoleLabel, normalizeRole, ROLE_META, USER_ROLES } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
 import { explainFailure, readJsonSafe } from "@/components/hrm/api-response";
 import { formatThaiDate, useEmployeeWorkflow } from "@/components/hrm/employees/employee-workflow";
@@ -60,6 +62,8 @@ const NO_LOOKUP = "__none__";
 
 const blankForm = {
   code: "",
+  role: "employee",
+  initialPassword: "",
   prefix: "คุณ",
   firstName: "",
   lastName: "",
@@ -282,6 +286,46 @@ function EmployeePayrollSettings({ form, updateForm, canManage }) {
             <SelectItem id="th">ไทย</SelectItem>
             <SelectItem id="en">อังกฤษ</SelectItem>
           </SelectField>
+          <SelectField
+            id="employee-payment-method"
+            label="วิธีจ่ายเงินเริ่มต้น"
+            selectedKey={payrollData.paymentMethod || "auto"}
+            onSelectionChange={(key) => updatePayrollField("paymentMethod", String(key))}
+            isDisabled={!canManage}
+          >
+            <SelectItem id="auto">อัตโนมัติ (โอนตามเลขบัญชี / เงินสดเมื่อไม่มีบัญชี)</SelectItem>
+            <SelectItem id="transfer">โอนเข้าบัญชี (Payroll)</SelectItem>
+            <SelectItem id="cash">เงินสด</SelectItem>
+          </SelectField>
+          <Input
+            id="employee-daily-rate"
+            label="ค่าแรงรายวัน (บาท/วัน)"
+            type="number"
+            min="0"
+            step="0.01"
+            inputMode="decimal"
+            value={payrollData.dailyRate > 0 ? String(payrollData.dailyRate) : ""}
+            placeholder="0.00"
+            onChange={(value) => {
+              const trimmed = String(value).trim();
+              if (trimmed === "") {
+                updatePayrollField("dailyRate", 0);
+                return;
+              }
+              const parsed = Number(trimmed);
+              updatePayrollField("dailyRate", Number.isFinite(parsed) && parsed >= 0 ? parsed : 0);
+            }}
+            isDisabled={!canManage}
+          />
+          <Input
+            id="employee-default-remark"
+            label="หมายเหตุใบสรุปจ่ายเริ่มต้น"
+            maxLength={200}
+            value={payrollData.defaultRemark || ""}
+            placeholder="เช่น เงินสด"
+            onChange={(value) => updatePayrollField("defaultRemark", value)}
+            isDisabled={!canManage}
+          />
           <label htmlFor="employee-do-not-print-payslip" className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm text-foreground">
             <Checkbox id="employee-do-not-print-payslip" isSelected={payrollData.doNotPrintPayslip} isDisabled={!canManage} onChange={(checked) => updatePayrollField("doNotPrintPayslip", checked)} />
             ไม่พิมพ์ payslip
@@ -290,13 +334,22 @@ function EmployeePayrollSettings({ form, updateForm, canManage }) {
             <Checkbox id="employee-sso-enabled" isSelected={payrollData.socialSecurityEnabled !== false} isDisabled={!canManage} onChange={(checked) => updatePayrollField("socialSecurityEnabled", checked)} />
             หักประกันสังคมอัตโนมัติ (มาตรา 33)
           </label>
+          <label htmlFor="employee-hide-code-summary" className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm text-foreground sm:col-span-2">
+            <Checkbox
+              id="employee-hide-code-summary"
+              isSelected={Boolean(payrollData.hideCodeInSummary)}
+              isDisabled={!canManage}
+              onChange={(checked) => updatePayrollField("hideCodeInSummary", checked)}
+            />
+            ซ่อนรหัสพนักงานในใบสรุปจ่าย (เช่น ผู้บริหาร)
+          </label>
         </div>
       </section>
 
       <section aria-labelledby="employee-payroll-items-title" className="space-y-3">
         <div>
           <h3 id="employee-payroll-items-title" className="text-sm font-semibold text-foreground">รายการรายได้และรายหัก</h3>
-          <p className="mt-1 text-xs text-muted-foreground">กำหนดยอดประจำ หน่วยเวลา และสถานะการใช้งานของแต่ละรายการ</p>
+          <p className="mt-1 text-xs text-muted-foreground">กำหนดยอดประจำ หน่วยเวลา และสถานะการใช้งานของแต่ละรายการ (รายการ license / ค่าใบประกอบวิชาชีพ จะแสดงในคอลัมน์ “ค่าใบกว” บนใบสรุปจ่าย)</p>
         </div>
         <Tabs selectedKey={activeList} onSelectionChange={(key) => setActiveList(String(key))}>
           <TabList aria-label="ประเภทรายการเงินเดือน">
@@ -343,7 +396,7 @@ function EmployeeCard({ employee, tenureAsOf, ...props }) {
           <Avatar src={employee.avatarUrl} alt={name} initials={initialsFor(employee)} color={colorForId(employee.id)} />
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-foreground">{name}</p>
-            <p className="mt-0.5 font-mono text-xs text-muted-foreground">{employee.code}</p>
+            <p className="mt-0.5 font-mono text-xs text-muted-foreground">{employee.code || (employee.role === "executive" ? "ผู้บริหาร (ไม่มีรหัส)" : "-")}</p>
           </div>
         </div>
         <StatusChip status={employee.employmentStatus?.name} />
@@ -368,6 +421,7 @@ export default function EmployeeModule() {
   const canCreate = canCreateEmployees(permissions);
   const canUpdateProfile = canUpdateEmployeeProfiles(permissions);
   const canOffboard = canOffboardEmployees(permissions);
+  const canAssignRole = canManageUserPermissions(permissions);
   const canManageCompensation = canManageEmployeeCompensation({ permissions });
   const canViewCompensation = canViewEmployeeCompensation(permissions);
   const canEditEmployee = canUpdateProfile || canManageCompensation;
@@ -498,7 +552,7 @@ export default function EmployeeModule() {
       const matchesStatus = statusFilter === "all" || (statusFilter === "active" ? employee.isActive : !employee.isActive);
       const matchesDepartment = departmentFilter === "all" || String(employee.department?.id || "") === departmentFilter;
       const matchesType = employmentTypeFilter === "all" || String(employee.employmentType?.id || "") === employmentTypeFilter;
-      const searchable = `${employee.firstName} ${employee.lastName} ${employee.firstNameEn || ""} ${employee.lastNameEn || ""} ${employee.nickname || ""} ${employee.code} ${employee.email || ""} ${employee.department?.name || ""} ${employee.position?.name || ""} ${employee.employmentType?.name || ""}`.toLocaleLowerCase();
+      const searchable = `${employee.firstName} ${employee.lastName} ${employee.firstNameEn || ""} ${employee.lastNameEn || ""} ${employee.nickname || ""} ${employee.code || ""} ${employee.email || ""} ${employee.department?.name || ""} ${employee.position?.name || ""} ${employee.employmentType?.name || ""}`.toLocaleLowerCase();
       return matchesStatus && matchesDepartment && matchesType && searchable.includes(needle);
     });
   }, [employeeList, query, statusFilter, departmentFilter, employmentTypeFilter]);
@@ -562,6 +616,8 @@ export default function EmployeeModule() {
     setEmployeeFormTab(initialTab === "payroll" && canViewCompensation ? "payroll" : (canUpdateProfile ? "profile" : "payroll"));
     setForm({
       code: employee.code || "",
+      role: normalizeRole(employee.role),
+      initialPassword: "",
       prefix: employee.prefix || "คุณ",
       firstName: employee.firstName || "",
       lastName: employee.lastName || "",
@@ -608,6 +664,7 @@ export default function EmployeeModule() {
       lookups,
       canEditProfile: editing ? canUpdateProfile : canCreate,
       canEditCompensation: canManageCompensation,
+      canAssignRole,
     });
     if (!saved) return;
     setFormOpen(false);
@@ -773,7 +830,7 @@ export default function EmployeeModule() {
                 const name = `${employee.firstName} ${employee.lastName}`;
                 return (
                   <tr key={employee.id} className="border-t border-border transition-colors hover:bg-muted/40">
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">{employee.code}</td>
+                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">{employee.code || "-"}</td>
                     <td className="min-w-64 px-4 py-3">
                       <div className="flex items-center gap-3">
                         <Avatar src={employee.avatarUrl} alt={name} initials={initialsFor(employee)} color={colorForId(employee.id)} />
@@ -834,7 +891,7 @@ export default function EmployeeModule() {
         open={formOpen}
         onClose={closeForm}
         title={editing ? "แก้ไขข้อมูลพนักงาน" : "เพิ่มพนักงาน"}
-        description={editing ? `${editing.code} · ${editing.firstName} ${editing.lastName}` : "กำหนดรหัสพนักงานเองเป็นตัวเลข 4 หลัก เช่น 2603"}
+        description={editing ? `${editing.code ? `${editing.code} · ` : ""}${editing.firstName} ${editing.lastName}` : (form.role === "executive" ? "บทบาทผู้บริหารไม่จำเป็นต้องระบุรหัสพนักงาน" : "กำหนดรหัสพนักงานเองเป็นตัวเลข 4 หลัก เช่น 2603")}
         size={canViewDocuments || canViewCompensation ? "lg" : "md"}
         className="border-t-4 border-t-primary"
         footer={<><Button type="button" variant="secondary" onClick={closeForm} disabled={saving || uploadingAvatar}>ยกเลิก</Button><Button type="submit" form="employee-form" disabled={saving || uploadingAvatar}>{saving ? "กำลังบันทึก..." : uploadingAvatar ? "กำลังอัปโหลดรูป..." : "บันทึกข้อมูล"}</Button></>}
@@ -852,8 +909,41 @@ export default function EmployeeModule() {
                   <h3 className="text-sm font-semibold text-foreground">ข้อมูลส่วนบุคคล</h3>
                   <p className="mt-1 text-xs text-muted-foreground">กรอกข้อมูลที่จำเป็นให้ครบก่อนบันทึก</p>
                 </div>
-                <Input label="รหัสพนักงาน *" placeholder="กรอกรหัสเอง เช่น 2603" value={form.code} onChange={(value) => { updateForm("code", value); setFormError(""); }} inputMode="numeric" maxLength={4} isRequired aria-describedby="employee-code-help" />
-                <p id="employee-code-help" className="self-end pb-2 text-xs text-muted-foreground">กำหนดเอง เช่น 2603 และห้ามซ้ำกับพนักงานคนอื่น</p>
+                {canAssignRole ? (
+                  <div className="sm:col-span-2 grid gap-1.5">
+                    <SelectField
+                      id="employee-role"
+                      label="บทบาทในระบบ"
+                      selectedKey={form.role || "employee"}
+                      onSelectionChange={(key) => {
+                        updateForm("role", String(key));
+                        setFormError("");
+                      }}
+                    >
+                      {USER_ROLES.map((roleKey) => (
+                        <SelectItem id={roleKey} key={roleKey}>
+                          {ROLE_META[roleKey].label}
+                        </SelectItem>
+                      ))}
+                    </SelectField>
+                    <p className="text-xs text-muted-foreground">หากเลือกบทบาท “ผู้บริหาร” สามารถเว้นว่างรหัสพนักงานได้</p>
+                  </div>
+                ) : null}
+                <Input
+                  label={form.role === "executive" ? "รหัสพนักงาน (ไม่บังคับ)" : "รหัสพนักงาน *"}
+                  placeholder={form.role === "executive" ? "เว้นว่างได้สำหรับผู้บริหาร หรือกรอกเลข 4 หลัก" : "กรอกรหัสเอง เช่น 2603"}
+                  value={form.code}
+                  onChange={(value) => { updateForm("code", value); setFormError(""); }}
+                  inputMode="numeric"
+                  maxLength={4}
+                  isRequired={form.role !== "executive"}
+                  aria-describedby="employee-code-help"
+                />
+                <p id="employee-code-help" className="self-end pb-2 text-xs text-muted-foreground">
+                  {form.role === "executive"
+                    ? "บทบาทผู้บริหารไม่จำเป็นต้องมีรหัสพนักงาน หากกรอกต้องเป็นตัวเลข 4 หลักและไม่ซ้ำกับผู้อื่น"
+                    : "กำหนดเอง เช่น 2603 และห้ามซ้ำกับพนักงานคนอื่น"}
+                </p>
                 <SelectField id="employee-prefix" label="คำนำหน้า" selectedKey={form.prefix} onSelectionChange={(key) => updateForm("prefix", String(key))}>
                   <SelectItem id="นาย">นาย</SelectItem><SelectItem id="นาง">นาง</SelectItem><SelectItem id="นางสาว">นางสาว</SelectItem><SelectItem id="คุณ">คุณ</SelectItem>
                 </SelectField>
@@ -866,8 +956,29 @@ export default function EmployeeModule() {
                 <DatePickerField label="วันเกิด" value={form.birthDate} onChange={(value) => updateForm("birthDate", value?.toString() || "")} max={todayStr()} />
                 <div className="min-w-0 space-y-2">
                   <Input label={editing ? "อีเมล" : "อีเมล *"} type="email" value={form.email} onChange={(value) => updateForm("email", value)} isRequired={!editing || Boolean(form.email)} />
-                  {!editing ? <p className="text-xs leading-5 text-muted-foreground">ใช้เข้าสู่ระบบได้ด้วยอีเมลหรือรหัสพนักงาน โดยรหัสผ่านเริ่มต้นคือรหัสพนักงานและต้องเปลี่ยนเมื่อเข้าสู่ระบบครั้งแรก</p> : null}
+                  {!editing ? (
+                    <p className="text-xs leading-5 text-muted-foreground">
+                      {form.role === "executive" && !form.code.trim()
+                        ? "ใช้เข้าสู่ระบบด้วยอีเมลและรหัสผ่านเริ่มต้นที่กำหนดไว้ และต้องเปลี่ยนเมื่อเข้าสู่ระบบครั้งแรก"
+                        : "ใช้เข้าสู่ระบบได้ด้วยอีเมลหรือรหัสพนักงาน โดยรหัสผ่านเริ่มต้นคือรหัสพนักงานและต้องเปลี่ยนเมื่อเข้าสู่ระบบครั้งแรก"}
+                    </p>
+                  ) : null}
                 </div>
+                {form.role === "executive" && !form.code.trim() && (!editing || (!editing.email && form.email.trim())) ? (
+                  <div className="min-w-0 space-y-2">
+                    <Input
+                      label="รหัสผ่านเริ่มต้น *"
+                      type="password"
+                      placeholder="กำหนดรหัสผ่านอย่างน้อย 4 ตัวอักษร"
+                      value={form.initialPassword}
+                      onChange={(value) => { updateForm("initialPassword", value); setFormError(""); }}
+                      isRequired
+                    />
+                    <p className="text-xs leading-5 text-muted-foreground">
+                      ใช้สำหรับเข้าสู่ระบบครั้งแรกด้วยอีเมล (ระบบจะบังคับเปลี่ยนรหัสผ่านเมื่อเข้าสู่ระบบครั้งแรก)
+                    </p>
+                  </div>
+                ) : null}
                 <Input label="โทรศัพท์" type="tel" value={form.phone} onChange={(value) => updateForm("phone", value)} />
 
                 <div className="sm:col-span-2 border-b border-border pb-3 pt-2">
@@ -982,7 +1093,7 @@ export default function EmployeeModule() {
         open={Boolean(selected)}
         onClose={() => setSelected(null)}
         title="ข้อมูลพนักงาน"
-        description={selected ? `${selected.code} / ${selected.department?.name || "-"} / ${selected.position?.name || "-"}` : ""}
+        description={selected ? `${selected.code ? `${selected.code} / ` : ""}${selected.department?.name || "-"} / ${selected.position?.name || "-"}` : ""}
         size="lg"
         footer={<><Button type="button" variant="secondary" onClick={() => setSelected(null)}>ปิด</Button>{canEditEmployee ? <Button type="button" leadingIcon={RiEditLine} onClick={() => { const employee = selected; setSelected(null); openEdit(employee); }}>แก้ไขข้อมูล</Button> : null}</>}
       >
@@ -990,10 +1101,12 @@ export default function EmployeeModule() {
           <div className="space-y-5">
             <div className="flex items-center gap-3">
               <Avatar src={selected.avatarUrl} alt={`${selected.firstName} ${selected.lastName}`} initials={initialsFor(selected)} color={colorForId(selected.id)} size="lg" />
-              <div><h3 className="font-semibold text-foreground">{selected.prefix || ""}{selected.firstName} {selected.lastName}</h3><p className="mt-1 text-sm text-muted-foreground">{selected.nickname ? `ชื่อเล่น ${selected.nickname}` : selected.code}</p></div>
+              <div><h3 className="font-semibold text-foreground">{selected.prefix || ""}{selected.firstName} {selected.lastName}</h3><p className="mt-1 text-sm text-muted-foreground">{selected.nickname ? `ชื่อเล่น ${selected.nickname}` : (selected.code || getRoleLabel(selected.role))}</p></div>
               <div className="ml-auto"><StatusChip status={selected.employmentStatus?.name} /></div>
             </div>
             <dl className="grid gap-x-5 gap-y-4 border-t border-border pt-4 sm:grid-cols-2">
+              <div><dt className="text-xs text-muted-foreground">รหัสพนักงาน</dt><dd className="mt-1 font-mono text-sm text-foreground">{selected.code || "-"}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">บทบาทในระบบ</dt><dd className="mt-1 text-sm text-foreground">{getRoleLabel(selected.role)}</dd></div>
               <div><dt className="text-xs text-muted-foreground">ชื่อ (อังกฤษ)</dt><dd className="mt-1 text-sm text-foreground">{`${selected.firstNameEn || ""} ${selected.lastNameEn || ""}`.trim() || "-"}</dd></div>
               <div><dt className="text-xs text-muted-foreground">อีเมล</dt><dd className="mt-1 text-sm text-foreground">{selected.email || "-"}</dd></div>
               <div><dt className="text-xs text-muted-foreground">โทรศัพท์</dt><dd className="mt-1 text-sm text-foreground">{selected.phone || "-"}</dd></div>

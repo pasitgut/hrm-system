@@ -34,7 +34,9 @@ export const GET = withApiAuth(async (request: NextRequest) => {
   }
   const [employee] = await db.select({ code: employees.code }).from(employees).where(eq(employees.id, user.employeeId));
   if (!employee) return jsonError(404, "Employee not found");
-  const items = canViewCompanyAssetRequests(user.permissions) ? await repository.listAll() : await repository.listForEmployee(employee.code);
+  const items = canViewCompanyAssetRequests(user.permissions)
+    ? await repository.listAll()
+    : await repository.listForEmployeeId(user.employeeId);
   const healedItems = await Promise.all(items.map((item) => healAssetRequestImgbbUrls(item)));
   return NextResponse.json({ items: assetRequestDtos(healedItems) });
 });
@@ -141,12 +143,17 @@ export const POST = withApiAuth(async (request: NextRequest) => {
     const service = new AssetApplicationService(repository, agreementTemplates);
     const created = await service.submitBorrowRequests({
       borrowers: borrowers.map((employee) => ({
+        employeeId: employee.id,
         employeeName: `${employee.employeeName} ${employee.lastName}`.trim(),
-        employeeCode: employee.employeeCode,
+        employeeCode: employee.employeeCode ?? "",
         department: employee.department ?? "",
         position: employee.position ?? "",
       })),
-      requestedBy: { name: `${actor.employeeName} ${actor.lastName}`.trim(), employeeCode: actor.employeeCode },
+      requestedBy: {
+        employeeId: isAdmin ? undefined : actor.id,
+        name: `${actor.employeeName} ${actor.lastName}`.trim(),
+        employeeCode: actor.employeeCode ?? "",
+      },
       fromDate,
       toDate: toReturnDate,
       items: parseAssetItems(items),

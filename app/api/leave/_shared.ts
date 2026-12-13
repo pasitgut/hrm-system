@@ -147,7 +147,7 @@ type LeaveRow = {
   employeeId: string;
   employeeFirstName: string;
   employeeLastName: string;
-  employeeCode: string;
+  employeeCode: string | null;
   leaveTypeCode: string;
   leaveTypeName: string;
   startOn: string;
@@ -172,7 +172,7 @@ export function toLeaveItemDto(row: LeaveRow) {
     id: row.id,
     employeeId: row.employeeId,
     employeeName: `${row.employeeFirstName} ${row.employeeLastName}`.trim(),
-    employeeCode: row.employeeCode,
+    employeeCode: row.employeeCode ?? "",
     leaveTypeCode: row.leaveTypeCode,
     leaveTypeName: row.leaveTypeName,
     startOn: row.startOn,

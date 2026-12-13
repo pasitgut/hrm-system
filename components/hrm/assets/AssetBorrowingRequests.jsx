@@ -241,7 +241,7 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[character]);
 }
 
-function AssetRequestCard({ item, isManager, employeeCode, agreementTemplates = [], onRefresh }) {
+function AssetRequestCard({ item, isManager, employeeId = "", employeeCode, agreementTemplates = [], onRefresh }) {
   const [open, setOpen] = useState(false);
   const [signing, setSigning] = useState(null);
   const [signature, setSignature] = useState("");
@@ -255,7 +255,9 @@ function AssetRequestCard({ item, isManager, employeeCode, agreementTemplates = 
   const [exportingAgreement, setExportingAgreement] = useState(false);
   const [uploadingReturnImage, setUploadingReturnImage] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
-  const borrowerOwns = String(item.employeeCode || "").trim().toLowerCase() === String(employeeCode || "").trim().toLowerCase();
+  const borrowerOwns = item.borrowerEmployeeId && employeeId
+    ? item.borrowerEmployeeId === employeeId
+    : Boolean(item.employeeCode && employeeCode && String(item.employeeCode).trim().toLowerCase() === String(employeeCode).trim().toLowerCase());
   const agreement = item.agreement;
   const assetFormOnly = isAssetFormOnly(agreement);
   const itemDetails = Array.isArray(item.itemDetails) ? item.itemDetails : [];
@@ -385,7 +387,7 @@ function AssetRequestCard({ item, isManager, employeeCode, agreementTemplates = 
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-sm font-semibold text-foreground">{item.employeeName}</h3>
-            <span className="text-xs text-muted-foreground">{item.employeeCode}</span>
+            {item.employeeCode ? <span className="text-xs text-muted-foreground">{item.employeeCode}</span> : null}
             <StatusBadge status={item.status === "returnPending" ? "pending" : item.status === "unknown" ? "unknown" : item.status}>
               {statusLabel(item.status)}
             </StatusBadge>
@@ -524,7 +526,7 @@ function AssetRequestCard({ item, isManager, employeeCode, agreementTemplates = 
         <DialogContent className="h-[90dvh] max-w-5xl overflow-hidden">
           <DialogHeader>
             <DialogTitle>{agreement ? "ตัวอย่างเอกสาร Agreement" : "ตัวอย่างแบบฟอร์มยืม"}</DialogTitle>
-            <DialogDescription>{item.employeeName} · {item.employeeCode} · {agreement ? "ดาวน์โหลดเอกสาร Agreement เป็นไฟล์ PDF" : "เอกสารนี้มีเฉพาะแบบฟอร์มยืมหน้าแรก"}</DialogDescription>
+            <DialogDescription>{item.employeeName} · {item.employeeCode || "-"} · {agreement ? "ดาวน์โหลดเอกสาร Agreement เป็นไฟล์ PDF" : "เอกสารนี้มีเฉพาะแบบฟอร์มยืมหน้าแรก"}</DialogDescription>
           </DialogHeader>
           <iframe
             title={`ตัวอย่างเอกสาร Agreement ของ ${item.employeeName}`}
@@ -569,7 +571,7 @@ function AssetRequestCard({ item, isManager, employeeCode, agreementTemplates = 
   );
 }
 
-export function AssetBorrowingRequests({ isManager = false, canViewCompany = isManager, employeeCode, createOpen = false, onCreateClose = () => {} }) {
+export function AssetBorrowingRequests({ isManager = false, canViewCompany = isManager, employeeId = "", employeeCode, createOpen = false, onCreateClose = () => {} }) {
   const [items, setItems] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [agreementTemplates, setAgreementTemplates] = useState([]);
@@ -767,7 +769,7 @@ export function AssetBorrowingRequests({ isManager = false, canViewCompany = isM
         {isManager ? <div className="grid gap-1.5">
           <label htmlFor="asset-borrowers" className="text-sm font-medium">ผู้ยืม</label>
           <select id="asset-borrowers" multiple size={Math.min(6, Math.max(3, employees.length))} value={borrowers} onChange={(event) => setBorrowers(Array.from(event.target.selectedOptions, (option) => option.value))} className="min-h-24 w-full rounded-sm border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.firstName} {employee.lastName} · {employee.code}</option>)}
+            {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.firstName} {employee.lastName}{employee.code ? ` · ${employee.code}` : ""}</option>)}
           </select>
           <p className="text-xs text-muted-foreground">เลือกพนักงานหนึ่งคนหรือหลายคน แล้วส่งคำขอแยกให้แต่ละคน</p>
         </div> : null}
@@ -850,7 +852,7 @@ export function AssetBorrowingRequests({ isManager = false, canViewCompany = isM
         <div className="hidden grid-cols-[minmax(180px,1.2fr)_minmax(200px,1.5fr)_minmax(150px,1fr)_170px] gap-4 border-b border-border bg-muted px-5 py-2.5 text-xs font-medium text-muted-foreground lg:grid">
           <span>ผู้ยืม</span><span>ทรัพย์สิน</span><span>วันที่ยืม – คืน</span><span>สถานะ</span>
         </div>
-        {filtered.map((item) => <AssetRequestCard key={item.id} item={item} isManager={isManager} employeeCode={employeeCode} agreementTemplates={agreementTemplates} onRefresh={refresh} />)}
+        {filtered.map((item) => <AssetRequestCard key={item.id} item={item} isManager={isManager} employeeId={employeeId} employeeCode={employeeCode} agreementTemplates={agreementTemplates} onRefresh={refresh} />)}
         {!loading && !filtered.length ? <div className="grid min-h-36 place-content-center gap-1 px-4 text-center"><RiFileList3Line className="mx-auto size-5 text-muted-foreground" aria-hidden /><p className="text-sm font-medium">ไม่พบคำขอในสถานะนี้</p><p className="text-xs text-muted-foreground">คำขอใหม่และประวัติการยืมจะแสดงที่นี่</p></div> : null}
         {loading ? <p className="p-8 text-center text-sm text-muted-foreground">กำลังโหลดรายการ…</p> : null}
       </section>

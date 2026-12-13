@@ -28,6 +28,7 @@ import { PayrollRowDetailDialog } from "./PayrollRowDetailDialog";
 import { PayrollSheetTab } from "./PayrollSheetTab";
 import { PayrollStatutoryTab } from "./PayrollStatutoryTab";
 import { PayrollStepper } from "./PayrollStepper";
+import { PayrollSummaryPdfPreviewDialog } from "./PayrollSummaryPdfPreviewDialog";
 import { PayrollTableCard } from "./PayrollTableCard";
 import { SalarySlipsTab } from "./SalarySlipsTab";
 import {
@@ -74,6 +75,7 @@ export default function PayrollModule({ permissions = [] }) {
   const [onlyNeedsReview, setOnlyNeedsReview] = useState(false);
   const [selectedRowId, setSelectedRowId] = useState(null);
   const [editingOverrideRowId, setEditingOverrideRowId] = useState(null);
+  const [summaryPreviewConfig, setSummaryPreviewConfig] = useState(null);
 
   const [workflowBusy, setWorkflowBusy] = useState(false);
   const [downloadingKey, setDownloadingKey] = useState("");
@@ -95,6 +97,7 @@ export default function PayrollModule({ permissions = [] }) {
       setActionNotice("");
       setSelectedRowId(null);
       setEditingOverrideRowId(null);
+      setSummaryPreviewConfig(null);
       try {
         const response = await fetch(`/api/payroll?year=${year}&month=${month}`, { cache: "no-store" });
         const payload = await response.json().catch(() => ({}));
@@ -235,7 +238,7 @@ export default function PayrollModule({ permissions = [] }) {
         throw new Error(payload.error || "ออกสลิปเงินเดือนไม่สำเร็จ");
       }
       const slug = `${year}-${String(month).padStart(2, "0")}`;
-      downloadBlob(await response.blob(), `salary-slip-${row.code}-${slug}.${format}`);
+      downloadBlob(await response.blob(), `salary-slip-${row.code || row.employeeId.slice(0, 8)}-${slug}.${format}`);
       setActionNotice(`ออกสลิปเงินเดือนของ ${row.name} (.${format}) แล้ว`);
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "ออกสลิปเงินเดือนไม่สำเร็จ");
@@ -449,6 +452,7 @@ export default function PayrollModule({ permissions = [] }) {
                 canExport={canExport}
                 downloadingKey={downloadingKey}
                 onDownload={handleDownloadExport}
+                onPreviewSummaryPdf={() => setSummaryPreviewConfig({})}
                 onOpenSlipsTab={() => setActiveTab("slips")}
               />
             </div>
@@ -468,7 +472,7 @@ export default function PayrollModule({ permissions = [] }) {
             onReopenPeriod={() => runWorkflowAction("reopen")}
             onRecalculatePeriod={() => runWorkflowAction("recalculate_period")}
             onExportRegister={() => handleDownloadExport("matrix-xlsx")}
-            onExportSummaryPdf={() => handleDownloadExport("summary-pdf")}
+            onPreviewSummaryPdf={(filter) => setSummaryPreviewConfig(filter ?? {})}
             onExportSummaryXlsx={() => handleDownloadExport("summary-xlsx")}
             onSaveWorkingDays={(workingDaysMap) => runWorkflowAction("save_working_days", { workingDaysMap })}
             onBulkImportOverrides={(importedRows) => runWorkflowAction("bulk_import_overrides", { importedRows })}
@@ -507,6 +511,7 @@ export default function PayrollModule({ permissions = [] }) {
             month={month}
             payroll={payroll}
             canExport={canExport}
+            onPreviewSummaryPdf={(filter) => setSummaryPreviewConfig(filter ?? {})}
             onOpenSlipsTab={() => setActiveTab("slips")}
           />
         </TabPanel>
@@ -525,6 +530,20 @@ export default function PayrollModule({ permissions = [] }) {
           setSelectedRowId(null);
           setEditingOverrideRowId(row.employeeId);
         }}
+      />
+
+      <PayrollSummaryPdfPreviewDialog
+        open={Boolean(summaryPreviewConfig)}
+        onClose={() => setSummaryPreviewConfig(null)}
+        payroll={payroll}
+        year={year}
+        month={month}
+        initialFilter={summaryPreviewConfig}
+        canOperate={canOperateWorkflow}
+        canExport={canExport}
+        locked={isLocked}
+        onEditRow={(row) => setEditingOverrideRowId(row.employeeId)}
+        onSavePeriodSettings={(settings) => runWorkflowAction("update_period_settings", { settings })}
       />
 
       <PayrollEmployeeEditDialog

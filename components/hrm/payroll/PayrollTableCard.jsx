@@ -189,8 +189,8 @@ export function PayrollTableCard({
                     <Avatar
                       size="sm"
                       src={row.avatarUrl || undefined}
-                      initials={getEmployeeInitials(row.name, row.code)}
-                      color={getAvatarColor(row.code)}
+                      initials={getEmployeeInitials(row.name, row.code || "-")}
+                      color={getAvatarColor(row.code || row.name)}
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
@@ -199,7 +199,7 @@ export function PayrollTableCard({
                         {row.isOffboarded ? <Badge color="neutral" variant="caption">พ้นสภาพ</Badge> : null}
                       </div>
                       <span className="block truncate text-xs text-muted-foreground">
-                        {row.code} · {row.department || "ไม่ระบุแผนก"}
+                        {row.code ? `${row.code} · ` : ""}{row.department || "ไม่ระบุแผนก"}
                       </span>
                     </div>
                   </div>

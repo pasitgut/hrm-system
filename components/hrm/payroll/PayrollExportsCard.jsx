@@ -3,6 +3,7 @@
 import {
   RiBankLine,
   RiDownload2Line,
+  RiEyeLine,
   RiFileExcel2Line,
   RiFileList3Line,
   RiFilePdf2Line,
@@ -22,6 +23,7 @@ export function PayrollExportsCard({
   canExport = false,
   downloadingKey = "",
   onDownload,
+  onPreviewSummaryPdf,
   onOpenSlipsTab,
 }) {
   const status = payroll?.workflow?.status ?? "review";
@@ -108,12 +110,13 @@ export function PayrollExportsCard({
                     type="button"
                     variant="link"
                     size="xs"
+                    title="ดูตัวอย่าง PDF ก่อนส่งออก"
                     className="h-auto px-1 py-0 text-xs font-medium text-primary"
                     disabled={!canExport || !hasRows || Boolean(downloadingKey)}
-                    onClick={() => onDownload?.("summary-pdf")}
+                    onClick={() => onPreviewSummaryPdf?.()}
                   >
-                    <RiFilePdf2Line className="size-3.5" aria-hidden="true" />
-                    {downloadingKey === "summary-pdf" ? "สร้าง…" : "PDF"}
+                    <RiEyeLine className="size-3.5" aria-hidden="true" />
+                    PDF
                   </Button>
                   <span className="text-border" aria-hidden="true">|</span>
                   <Button

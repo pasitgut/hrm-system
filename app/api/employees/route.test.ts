@@ -197,4 +197,96 @@ describe("POST /api/employees", () => {
     );
     expect(response.status).toBe(409);
   });
+
+  it("allows multiple executive employees without an employee code when initialPassword is provided, while rejecting code-less non-executives", async () => {
+    const { token } = await tokenFor("hr");
+
+    const nonExecRes = await POST(
+      employeesRequest("http://localhost/api/employees", {
+        method: "POST",
+        token,
+        body: {
+          code: null,
+          role: "employee",
+          firstName: "สมพงษ์",
+          lastName: "ทั่วไป",
+          startDate: "2026-01-01",
+          email: "sompong@example.com",
+          initialPassword: "Password1!",
+        },
+      }),
+    );
+    expect(nonExecRes.status).toBe(400);
+
+    const missingPwExecRes = await POST(
+      employeesRequest("http://localhost/api/employees", {
+        method: "POST",
+        token,
+        body: {
+          code: null,
+          role: "executive",
+          firstName: "สุเมธ",
+          lastName: "เจตธำรงชัย",
+          startDate: "2026-01-01",
+          email: "sumeth@example.com",
+        },
+      }),
+    );
+    expect(missingPwExecRes.status).toBe(400);
+
+    const exec1Res = await POST(
+      employeesRequest("http://localhost/api/employees", {
+        method: "POST",
+        token,
+        body: {
+          code: null,
+          role: "executive",
+          firstName: "สุเมธ",
+          lastName: "เจตธำรงชัย",
+          startDate: "2026-01-01",
+          email: "sumeth@example.com",
+          initialPassword: "ExecPassword1!",
+        },
+      }),
+    );
+    expect(exec1Res.status).toBe(201);
+    const exec1Payload = await exec1Res.json();
+    expect(exec1Payload.item).toMatchObject({
+      code: null,
+      role: "executive",
+      email: "sumeth@example.com",
+    });
+
+    const exec2Res = await POST(
+      employeesRequest("http://localhost/api/employees", {
+        method: "POST",
+        token,
+        body: {
+          code: "",
+          role: "executive",
+          firstName: "สุเทพ",
+          lastName: "เจตธำรงชัย",
+          startDate: "2026-01-01",
+          email: "suthep@example.com",
+          initialPassword: "ExecPassword2!",
+        },
+      }),
+    );
+    expect(exec2Res.status).toBe(201);
+    const exec2Payload = await exec2Res.json();
+    expect(exec2Payload.item).toMatchObject({
+      code: null,
+      role: "executive",
+      email: "suthep@example.com",
+    });
+
+    await expect(authenticate("sumeth@example.com", "ExecPassword1!")).resolves.toMatchObject({
+      role: "executive",
+      mustChangePassword: true,
+    });
+    await expect(authenticate("suthep@example.com", "ExecPassword2!")).resolves.toMatchObject({
+      role: "executive",
+      mustChangePassword: true,
+    });
+  });
 });

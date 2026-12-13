@@ -93,7 +93,7 @@ function resolveStandardIncomeCode(code: string, label: string): string | null {
   if (/โบนัส/i.test(label)) return "INT1801001";
   if (/ค่าตอบแทน/i.test(label)) return "INT008";
   if (/ที่พัก/i.test(label)) return "INT19";
-  if (/ประกอบวิชาชีพ/i.test(label)) return "license";
+  if (/ประกอบวิชาชีพ|ใบ\s*กว/i.test(label)) return "license";
   if (/โทรศัพท์/i.test(label)) return "Tel";
   return null;
 }
@@ -157,8 +157,12 @@ type ResolvedPayItem = {
   amount: number;
 };
 
+type PayrollRowEmployeeInput = Omit<PayrollEmployeeInput, "employmentTypeCode"> & {
+  employmentTypeCode?: string | null;
+};
+
 export function buildPayrollRow(
-  employee: PayrollEmployeeInput,
+  employee: PayrollRowEmployeeInput,
   overtime: OvertimeTotals = NO_OVERTIME,
   leaves: PayrollLeaveLine[] = [],
   options: BuildPayrollRowOptions = {},
@@ -206,15 +210,32 @@ export function buildPayrollRow(
     return { priced, unresolved };
   };
 
-  const hasExplicitDailyRate = typeof override?.dailyRate === "number" && Number.isFinite(override.dailyRate);
+  const profileExplicitDailyRate = payrollData.dailyRate > 0 ? money(payrollData.dailyRate) : 0;
+  const legacyDailyItemsRate = money(
+    payrollData.incomeItems
+      .filter((item) => item.enabled && item.unit === "day" && item.amount > 0)
+      .reduce((sum, item) => sum + item.amount, 0),
+  );
+  const hasExplicitDailyRateOverride = typeof override?.dailyRate === "number" && Number.isFinite(override.dailyRate);
+  const dailyRate = hasExplicitDailyRateOverride
+    ? money(override.dailyRate!)
+    : profileExplicitDailyRate > 0
+      ? profileExplicitDailyRate
+      : legacyDailyItemsRate;
+  const isDailyEmployee = employee.employmentTypeCode === "daily" || profileExplicitDailyRate > 0 || hasExplicitDailyRateOverride;
+  const skipDailyIncomeItems = hasExplicitDailyRateOverride || profileExplicitDailyRate > 0;
+
   const resolvedIncome = resolveItems(
     payrollData.incomeItems,
     override?.incomes,
     resolveStandardIncomeCode,
-    hasExplicitDailyRate,
+    skipDailyIncomeItems,
   );
   const resolvedDeduction = resolveItems(payrollData.deductionItems, override?.deductions, resolveStandardDeductionCode);
   const unpricedItems = [...resolvedIncome.unresolved, ...resolvedDeduction.unresolved];
+  if (skipDailyIncomeItems && dailyRate > 0 && workingDays == null) {
+    unpricedItems.push({ label: "ค่าแรงรายวัน", amount: dailyRate, unit: "day" });
+  }
 
   const baseSalaryFromProfile = employee.baseSalary == null ? null : money(employee.baseSalary);
   const overrideSalary = override?.incomes?.INT001;
@@ -222,18 +243,33 @@ export function buildPayrollRow(
     ? money(overrideSalary)
     : baseSalaryFromProfile;
 
-  const ratePerHour = baseSalary == null || !employee.workHoursPerDay ? null : baseSalary / 30 / employee.workHoursPerDay;
+  const dailyWageTotal = workingDays != null && dailyRate > 0 ? money(dailyRate * workingDays) : 0;
+
+  const ratePerHour = !employee.workHoursPerDay || employee.workHoursPerDay <= 0
+    ? null
+    : baseSalary != null && baseSalary > 0
+      ? baseSalary / 30 / employee.workHoursPerDay
+      : dailyRate > 0
+        ? dailyRate / employee.workHoursPerDay
+        : baseSalary === 0 || isDailyEmployee
+          ? 0
+          : null;
   const calculatedWeekdayOtAmount = ratePerHour == null
     ? 0
     : money(overtime.weekday * ratePerHour * employee.weekdayMultiplier);
   const calculatedHolidayOtAmount = ratePerHour == null
     ? 0
     : money(overtime.holiday * ratePerHour * employee.holidayMultiplier);
+  const ot1xHours = typeof override?.ot1xHours === "number" && Number.isFinite(override.ot1xHours) && override.ot1xHours >= 0
+    ? round2(override.ot1xHours)
+    : 0;
+  const calculatedOt1xAmount = ratePerHour == null ? 0 : money(ot1xHours * ratePerHour);
   const ot1xAmount = typeof override?.ot1xAmount === "number" && Number.isFinite(override.ot1xAmount)
     ? money(override.ot1xAmount)
-    : 0;
+    : calculatedOt1xAmount;
   const hasExplicitOtSplit = (
-    typeof override?.ot1xAmount === "number"
+    ot1xHours > 0
+    || typeof override?.ot1xAmount === "number"
     || typeof override?.weekdayOtAmount === "number"
     || typeof override?.holidayOtAmount === "number"
   );
@@ -246,7 +282,7 @@ export function buildPayrollRow(
 
   const calculatedOtAmount = ratePerHour == null
     ? null
-    : money(calculatedWeekdayOtAmount + calculatedHolidayOtAmount);
+    : money(calculatedOt1xAmount + calculatedWeekdayOtAmount + calculatedHolidayOtAmount);
   const overrideOt = override?.incomes?.INT002;
   const otAmount = hasExplicitOtSplit
     ? money(ot1xAmount + weekdayOtAmount + holidayOtAmount)
@@ -266,27 +302,23 @@ export function buildPayrollRow(
     }
   }
 
-  const profileDailyRate = money(
-    payrollData.incomeItems
-      .filter((item) => item.enabled && item.unit === "day" && item.amount > 0)
-      .reduce((sum, item) => sum + item.amount, 0),
-  );
-  const dailyRate = typeof override?.dailyRate === "number" && Number.isFinite(override.dailyRate)
-    ? money(override.dailyRate)
-    : profileDailyRate;
-  const dailyWageTotal = workingDays != null && dailyRate > 0 ? money(dailyRate * workingDays) : 0;
-
-  const defaultPaymentMethod = !payrollData.accountNumber || /เงินสด|cash/i.test(payrollData.bankName)
+  const autoPaymentMethod = !payrollData.accountNumber || /เงินสด|cash/i.test(payrollData.bankName)
     ? "cash"
     : "transfer";
+  const profilePaymentMethod = payrollData.paymentMethod === "cash" || payrollData.paymentMethod === "transfer"
+    ? payrollData.paymentMethod
+    : autoPaymentMethod;
   const paymentMethod = override?.paymentMethod === "cash" || override?.paymentMethod === "transfer"
     ? override.paymentMethod
-    : defaultPaymentMethod;
+    : profilePaymentMethod;
+  const isExplicitCash = override?.paymentMethod === "cash" || payrollData.paymentMethod === "cash";
   const remark = typeof override?.remark === "string"
     ? override.remark.trim()
-    : paymentMethod === "cash"
-      ? "เงินสด"
-      : "";
+    : payrollData.defaultRemark
+      ? payrollData.defaultRemark.trim()
+      : paymentMethod === "cash"
+        ? "เงินสด"
+        : "";
 
   const incomeBreakdown: Record<string, number> = Object.fromEntries(
     STANDARD_INCOME_COLUMNS.map((col) => [col.code, 0]),
@@ -295,7 +327,7 @@ export function buildPayrollRow(
   incomeBreakdown.INT002 = otAmount ?? 0;
 
   const customFixedIncomes: ResolvedPayItem[] = [];
-  if (hasExplicitDailyRate && dailyWageTotal > 0) {
+  if (skipDailyIncomeItems && dailyWageTotal > 0) {
     customFixedIncomes.push({ code: "DAILY_WAGE", label: "ค่าแรงรายวัน", amount: dailyWageTotal });
   }
   const profileIncomeLabels = new Map<string, string>();
@@ -352,7 +384,7 @@ export function buildPayrollRow(
 
   const activeSsoRule = options.socialSecurityRule
     ?? resolveSocialSecurityRuleForDate(options.periodStart ?? new Date().toISOString().slice(0, 10));
-  const autoSso = !hasOverrideSso && !hasFixedProfileSso && payrollData.socialSecurityEnabled !== false && baseSalary != null
+  const autoSso = !hasOverrideSso && !hasFixedProfileSso && payrollData.socialSecurityEnabled !== false && (baseSalary != null || isDailyEmployee)
     ? calculateSocialSecurityContribution(money((incomeBreakdown.INT001 ?? 0) + dailyWageTotal), activeSsoRule)
     : null;
   if (autoSso) {
@@ -361,7 +393,7 @@ export function buildPayrollRow(
 
   // Reconstruct itemized PayrollLine arrays preserving original labels where available
   const incomes: PayrollLine[] = [];
-  if (baseSalary != null) {
+  if (baseSalary != null && (baseSalary > 0 || !isDailyEmployee)) {
     incomes.push({ label: "เงินเดือน", amount: incomeBreakdown.INT001 });
   }
   for (const col of STANDARD_INCOME_COLUMNS) {
@@ -389,7 +421,8 @@ export function buildPayrollRow(
     if (custom.amount > 0) deductions.push({ label: custom.label, amount: custom.amount });
   }
 
-  const ready = baseSalary != null && otAmount != null && unpricedItems.length === 0;
+  const hasSalaryBasis = baseSalary != null || isDailyEmployee;
+  const ready = hasSalaryBasis && employee.workHoursPerDay > 0 && otAmount != null && unpricedItems.length === 0;
   const incomeTotal = ready ? money(incomes.reduce((sum, item) => sum + item.amount, 0)) : null;
   const deductionTotal = ready ? money(deductions.reduce((sum, item) => sum + item.amount, 0)) : null;
   const netPay = incomeTotal == null || deductionTotal == null ? null : money(incomeTotal - deductionTotal);
@@ -433,7 +466,7 @@ export function buildPayrollRow(
   );
 
   const reviewIssues: PayrollReviewIssue[] = [];
-  if (baseSalary == null) {
+  if (baseSalary == null && !isDailyEmployee) {
     reviewIssues.push({ code: "missing_base_salary", severity: "blocking", message: "ยังไม่ได้ระบุฐานเงินเดือน" });
   }
   if (employee.workHoursPerDay <= 0) {
@@ -456,7 +489,7 @@ export function buildPayrollRow(
       message: `มีคำขอ OT รออนุมัติ ${overtime.pendingCount} รายการ (${round2(overtime.pending)} ชม.)`,
     });
   }
-  if (!payrollData.accountNumber) {
+  if (!payrollData.accountNumber && !isExplicitCash) {
     reviewIssues.push({ code: "missing_bank", severity: "warning", message: "ยังไม่มีเลขที่บัญชีธนาคาร" });
   }
   if (baseSalary != null && baseSalary > 0 && (otAmount ?? 0) >= baseSalary * 0.25) {
@@ -482,6 +515,7 @@ export function buildPayrollRow(
       || (override.deductions && Object.keys(override.deductions).length > 0)
       || override.workingDays != null
       || override.dailyRate != null
+      || override.ot1xHours != null
       || override.ot1xAmount != null
       || override.weekdayOtAmount != null
       || override.holidayOtAmount != null
@@ -493,7 +527,7 @@ export function buildPayrollRow(
 
   return {
     employeeId: employee.employeeId,
-    code: employee.code,
+    code: employee.code ?? "",
     name: `${employee.firstName} ${employee.lastName}`.trim(),
     prefix: employee.prefix ?? "",
     firstName: employee.firstName,
@@ -518,6 +552,10 @@ export function buildPayrollRow(
     workingDays,
     dailyRate,
     dailyWageTotal,
+    employmentTypeCode: employee.employmentTypeCode ?? null,
+    isDailyEmployee,
+    hideCodeInSummary: Boolean(payrollData.hideCodeInSummary),
+    ot1xHours,
     ot1xAmount,
     weekdayOtAmount,
     holidayOtAmount,
@@ -555,6 +593,10 @@ export function summarizePayroll(rows: PayrollRow[], previousGrossTotal: number 
   const grossTotal = money(pricedRows.reduce((sum, row) => sum + (row.incomeTotal ?? 0), 0));
   const deductionTotal = money(pricedRows.reduce((sum, row) => sum + (row.deductionTotal ?? 0), 0));
   const netTotal = money(pricedRows.reduce((sum, row) => sum + (row.netPay ?? 0), 0));
+  const cashRows = pricedRows.filter((row) => row.paymentMethod === "cash");
+  const cashNetTotal = money(cashRows.reduce((sum, row) => sum + (row.netPay ?? 0), 0));
+  const cashEmployeeCount = cashRows.length;
+  const directPayrollTotal = money(netTotal - cashNetTotal);
 
   const taxTotal = money(pricedRows.reduce((sum, row) => sum + row.taxAmount, 0));
   const socialSecurityTotal = money(pricedRows.reduce((sum, row) => sum + row.socialSecurityAmount, 0));
@@ -588,6 +630,9 @@ export function summarizePayroll(rows: PayrollRow[], previousGrossTotal: number 
     otherDeductionsTotal,
     deductionTotal,
     netTotal,
+    cashNetTotal,
+    cashEmployeeCount,
+    directPayrollTotal,
     reviewCount: rows.filter((row) => row.needsReview).length,
     blockingCount: rows.filter((row) => row.hasBlockingIssue).length,
     verifiedCount: rows.filter((row) => row.isVerified).length,

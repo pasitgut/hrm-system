@@ -306,4 +306,75 @@ describe("EmployeeModule", () => {
     expect(await screen.findByText("SYS001")).toBeInTheDocument();
     expect(screen.getByText("กองทุนประกันสังคม")).toBeInTheDocument();
   });
+
+  it("renders an executive without an employee code cleanly and allows creating one without code", async () => {
+    HTMLElement.prototype.hasPointerCapture = () => false;
+    HTMLElement.prototype.setPointerCapture = () => {};
+    HTMLElement.prototype.releasePointerCapture = () => {};
+    Element.prototype.scrollIntoView = () => {};
+
+    const execEmployee = {
+      ...employeeItem,
+      id: "exec-1",
+      code: null,
+      role: "executive",
+      firstName: "สุเมธ",
+      lastName: "เจตธำรงชัย",
+      nickname: null,
+      email: "sumeth@example.com",
+      department: { id: 2, name: "บริหาร" },
+      position: { id: 2, name: "กรรมการผู้จัดการ" },
+    };
+
+    const fetchMock = vi.fn((url: string, options?: RequestInit) => {
+      if (options?.method === "POST") {
+        const body = JSON.parse(String(options.body));
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            item: {
+              ...execEmployee,
+              id: "exec-2",
+              ...body,
+            },
+          }),
+        });
+      }
+      if (url.startsWith("/api/employees")) {
+        return Promise.resolve({ ok: true, json: async () => ({ items: [execEmployee] }) });
+      }
+      return Promise.resolve(mockResponse(url));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<EmployeeModule />);
+    await waitFor(() => expect(screen.getAllByText(/สุเมธ เจตธำรงชัย/).length).toBeGreaterThan(0));
+    expect(screen.getAllByText("-").length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "เพิ่มพนักงาน" }));
+    const roleTrigger = screen.getByRole("combobox", { name: "บทบาทในระบบ" });
+    fireEvent.pointerDown(roleTrigger, { button: 0, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("option", { name: "ผู้บริหาร" }));
+
+    expect(screen.getByLabelText("รหัสพนักงาน (ไม่บังคับ)")).toBeInTheDocument();
+    expect(screen.getByLabelText("รหัสผ่านเริ่มต้น *")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("ชื่อ (ไทย) *"), { target: { value: "สุเทพ" } });
+    fireEvent.change(screen.getByLabelText("นามสกุล (ไทย) *"), { target: { value: "เจตธำรงชัย" } });
+    fireEvent.change(screen.getByLabelText("อีเมล *"), { target: { value: "suthep@example.com" } });
+    fireEvent.change(screen.getByLabelText("รหัสผ่านเริ่มต้น *"), { target: { value: "ExecPass123" } });
+    fireEvent.click(screen.getByRole("button", { name: "บันทึกข้อมูล" }));
+
+    expect(await screen.findByText(/เพิ่มผู้บริหาร สุเทพ เจตธำรงชัย สำเร็จ \(ไม่มีรหัสพนักงาน\)/)).toBeInTheDocument();
+    const createCall = fetchMock.mock.calls.find(([url, options]) => url === "/api/employees" && options?.method === "POST");
+    expect(createCall).toBeDefined();
+    expect(JSON.parse(String(createCall?.[1]?.body))).toMatchObject({
+      code: null,
+      role: "executive",
+      initialPassword: "ExecPass123",
+      firstName: "สุเทพ",
+      lastName: "เจตธำรงชัย",
+      email: "suthep@example.com",
+    });
+  });
 });

@@ -459,4 +459,70 @@ describe("PayrollModule (HRM-linked dashboard & separate salary slip tab)", () =
     expect(await screen.findByRole("heading", { name: "รายการแสดงนำส่งเงินสมทบ [สปส.1-10]" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Export Excel" })).toBeInTheDocument();
   });
+
+  it("opens the TJARUSCH summary PDF preview modal before download and switches to editable sheet view", async () => {
+    const initialPayroll = makePayrollPayload({
+      summary: {
+        ...makePayrollPayload().summary,
+        cashNetTotal: 23625,
+        cashEmployeeCount: 1,
+        directPayrollTotal: 35787,
+      },
+    });
+    const fetchMock = vi.fn((url: string) => {
+      if (url.includes("format=summary-pdf")) {
+        return Promise.resolve({
+          ok: true,
+          blob: async () => new Blob(["%PDF-1.4\n"], { type: "application/pdf" }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => initialPayroll,
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    if (!URL.createObjectURL) {
+      URL.createObjectURL = vi.fn(() => "blob:mock-summary-pdf");
+    } else {
+      vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:mock-summary-pdf");
+    }
+    if (!URL.revokeObjectURL) {
+      URL.revokeObjectURL = vi.fn();
+    } else {
+      vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    }
+
+    render(<PayrollModule permissions={["salary_slips.view", "employees.compensation.view", "salary_slips.export"]} />);
+    expect(await screen.findByText("วิภาวดี ศรีสุข")).toBeInTheDocument();
+
+    // Dashboard export card opens TJARUSCH preview dialog & fetches inline PDF
+    fireEvent.click(screen.getByTitle("ดูตัวอย่าง PDF ก่อนส่งออก"));
+    expect(await screen.findByRole("heading", { name: "ตัวอย่างเอกสารใบสรุปจ่ายเงินเดือน (TJARUSCH)" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringMatching(/\/api\/payroll\?.*format=summary-pdf.*disposition=inline/),
+        expect.anything(),
+      ),
+    );
+
+    // Switch preview dialog to editable TJARUSCH table view
+    const now = new Date();
+    const expectedTitle = `TJARUSCH_PAYROLL_${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+    fireEvent.click(screen.getByRole("button", { name: /ตัวอย่างตาราง/ }));
+    expect(await screen.findByText(expectedTitle)).toBeInTheDocument();
+    expect(screen.getByText("ค่าใบกว")).toBeInTheDocument();
+    expect(screen.getByText("รวมจ่ายเงินสุทธิ")).toBeInTheDocument();
+    expect(screen.getByText(/หักยอดเงินสด,จ่ายแล้ว/)).toBeInTheDocument();
+    expect(screen.getByText("ยอดจ่ายตรงPayroll")).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "ปิด" })[0]);
+
+    // Switching to Sheet tab -> ใบสรุปจ่าย (TJARUSCH) also renders the 18-column table
+    activateTab(/ตารางคำนวณรายงวด/);
+    const sheetToggle = await screen.findByRole("button", { name: "ใบสรุปจ่าย (TJARUSCH)" });
+    fireEvent.click(sheetToggle);
+    expect(await screen.findByText("ค่าแรงรายวัน")).toBeInTheDocument();
+    expect(screen.getByText("ยอดจ่ายตรงPayroll")).toBeInTheDocument();
+  });
 });

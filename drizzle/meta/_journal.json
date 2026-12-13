@@ -246,6 +246,27 @@
       "when": 1795868500000,
       "tag": "0034_ot_holiday_rate_default_2",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795868600000,
+      "tag": "0035_line_work_batch_multi_ot_per_day",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795868700000,
+      "tag": "0036_thome_meeting_and_feedback",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1795868800000,
+      "tag": "0037_optional_executive_employee_code",
+      "breakpoints": true
     }
   ]
 }

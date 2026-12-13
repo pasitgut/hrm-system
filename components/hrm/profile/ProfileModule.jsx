@@ -319,7 +319,7 @@ export default function ProfileModule() {
                     </p>
                   ) : null}
                   <p className="mt-1 text-xs text-muted-foreground">
-                    รหัสพนักงาน <span className="font-mono font-medium text-foreground">{employee.code}</span>
+                    รหัสพนักงาน <span className="font-mono font-medium text-foreground">{employee.code || "-"}</span>
                     {employee.department?.name ? ` · ${employee.department.name}` : ""}
                     {employee.position?.name ? ` · ${employee.position.name}` : ""}
                   </p>
@@ -409,7 +409,7 @@ export default function ProfileModule() {
               <div className="p-4 sm:p-5">
                 <h3 className="text-sm font-semibold text-foreground">ข้อมูลส่วนตัว</h3>
                 <dl className="mt-3 grid gap-x-4 gap-y-3 sm:grid-cols-2">
-                  <InfoField label="รหัสพนักงาน" value={employee.code} mono />
+                  <InfoField label="รหัสพนักงาน" value={employee.code || "-"} mono />
                   <InfoField label="ชื่อ - นามสกุล (ไทย)" value={`${employee.prefix || ""}${employee.firstName} ${employee.lastName}`} />
                   <InfoField label="ชื่อ - นามสกุล (อังกฤษ)" value={[employee.firstNameEn, employee.lastNameEn].filter(Boolean).join(" ") || "-"} />
                   <InfoField label="ชื่อเล่น" value={employee.nickname || "-"} />

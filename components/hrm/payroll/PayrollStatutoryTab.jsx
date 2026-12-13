@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   RiBankLine,
   RiDownload2Line,
+  RiEyeLine,
   RiFileExcel2Line,
   RiFilePdf2Line,
   RiFileTextLine,
@@ -64,6 +65,7 @@ export function PayrollStatutoryTab({
   month,
   payroll,
   canExport = false,
+  onPreviewSummaryPdf,
   onOpenSlipsTab,
 }) {
   const [selectedReportId, setSelectedReportId] = useState("sso-xlsx");
@@ -262,7 +264,7 @@ export function PayrollStatutoryTab({
                   >
                     {rows.map((row) => (
                       <SelectItem id={row.employeeId} key={row.employeeId}>
-                        {row.code} · {row.name}
+                        {row.code ? `${row.code} · ` : ""}{row.name}
                       </SelectItem>
                     ))}
                   </Select>
@@ -405,11 +407,22 @@ export function PayrollStatutoryTab({
                 <Button
                   type="button"
                   variant="outline"
-                  leadingIcon={RiFilePdf2Line}
+                  leadingIcon={RiEyeLine}
                   disabled={exporting || previewRows.length === 0}
-                  onClick={() => handleExport("summary-pdf")}
+                  onClick={() => {
+                    if (filterMode === "department" && selectedDepartments.length === 0) {
+                      setError("กรุณาเลือกแผนกอย่างน้อย 1 แผนก");
+                      return;
+                    }
+                    setError("");
+                    onPreviewSummaryPdf?.({
+                      ...(filterMode === "department" ? { departments: selectedDepartments } : {}),
+                      ...(filterMode === "employee" && selectedEmployeeId ? { employeeId: selectedEmployeeId } : {}),
+                      sortBy,
+                    });
+                  }}
                 >
-                  Export PDF
+                  ดูตัวอย่าง &amp; Export PDF
                 </Button>
               ) : null}
               {activeReport.supportsTxt ? (

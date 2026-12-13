@@ -14,7 +14,11 @@ import {
 } from "@/lib/payroll/exports";
 import { describeIncompleteRows } from "@/lib/payroll/readiness";
 import { createPayroll, listPayrollPeriods } from "@/lib/payroll/service";
-import { createPayrollSummarySheetPdf, createPayrollSummarySheetWorkbook } from "@/lib/payroll/summary-sheet";
+import {
+  createPayrollSummarySheetPdf,
+  createPayrollSummarySheetWorkbook,
+  type SummarySheetBuildOptions,
+} from "@/lib/payroll/summary-sheet";
 import { createPayrollMatrixWorkbook, createPayrollWorkbook } from "@/lib/payroll/workbook";
 import { salaryRoute } from "@/app/api/salary-slips/_shared";
 
@@ -49,11 +53,30 @@ function parseFilterOptions(params: URLSearchParams): PayrollReportFilterOptions
   return { departments, employeeId, sortBy, filingType };
 }
 
-function attachmentResponse(buffer: Buffer, contentType: string, filename: string) {
+function parseSummarySheetOptions(params: URLSearchParams, base: PayrollReportFilterOptions): SummarySheetBuildOptions {
+  const rawTitle = (params.get("reportTitle") ?? "").replace(/[\r\n\t\0]+/g, " ").trim().slice(0, 120);
+  const rawOrder = params.get("departmentOrder") ?? "";
+  const departmentOrder = rawOrder
+    ? rawOrder.split(",").map((item) => item.trim()).filter(Boolean)
+    : undefined;
+  return {
+    ...base,
+    ...(rawTitle ? { reportTitle: rawTitle } : {}),
+    ...(departmentOrder && departmentOrder.length > 0 ? { departmentOrder } : {}),
+  };
+}
+
+function attachmentResponse(
+  buffer: Buffer,
+  contentType: string,
+  filename: string,
+  disposition: "attachment" | "inline" = "attachment",
+) {
+  const safeFilename = filename.replace(/[\r\n"]/g, "").trim() || "payroll-export";
   return new Response(bufferToReadableStream(buffer), {
     headers: {
       "Content-Type": contentType,
-      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Content-Disposition": `${disposition}; filename="${safeFilename}"`,
       "Content-Length": String(buffer.byteLength),
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
@@ -123,12 +146,15 @@ export const GET = salaryRoute(async (request: NextRequest) => {
       return attachmentResponse(buffer, XLSX_CONTENT_TYPE, `payroll-matrix-${periodSlug}.xlsx`);
     }
     case "summary-xlsx": {
-      const buffer = Buffer.from(await createPayrollSummarySheetWorkbook(payroll, filterOptions).xlsx.writeBuffer());
+      const sheetOptions = parseSummarySheetOptions(params, filterOptions);
+      const buffer = Buffer.from(await createPayrollSummarySheetWorkbook(payroll, sheetOptions).xlsx.writeBuffer());
       return attachmentResponse(buffer, XLSX_CONTENT_TYPE, `TJARUSCH_PAYROLL_${periodSlug}-01.xlsx`);
     }
     case "summary-pdf": {
-      const buffer = await createPayrollSummarySheetPdf(payroll, filterOptions);
-      return attachmentResponse(buffer, PDF_CONTENT_TYPE, `TJARUSCH_PAYROLL_${periodSlug}-01.pdf`);
+      const sheetOptions = parseSummarySheetOptions(params, filterOptions);
+      const disposition = params.get("disposition") === "inline" ? "inline" : "attachment";
+      const buffer = await createPayrollSummarySheetPdf(payroll, sheetOptions);
+      return attachmentResponse(buffer, PDF_CONTENT_TYPE, `TJARUSCH_PAYROLL_${periodSlug}-01.pdf`, disposition);
     }
     case "gl-csv": {
       const buffer = createGlJournalCsv(payroll);

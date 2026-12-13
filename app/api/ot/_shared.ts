@@ -92,7 +92,7 @@ type OtRow = {
   employeeId: string;
   employeeFirstName: string;
   employeeLastName: string;
-  employeeCode: string;
+  employeeCode: string | null;
   startAt: Date;
   endAt: Date;
   weeklyHolidays: number[];
@@ -114,7 +114,7 @@ export function toOtItemDto(row: OtRow) {
     id: row.id,
     employeeId: row.employeeId,
     employeeName: `${row.employeeFirstName} ${row.employeeLastName}`.trim(),
-    employeeCode: row.employeeCode,
+    employeeCode: row.employeeCode ?? "",
     date,
     startTime,
     endTime,

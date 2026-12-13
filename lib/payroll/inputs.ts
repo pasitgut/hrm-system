@@ -3,6 +3,7 @@ import { db } from "@/lib/db/client";
 import {
   departments,
   employees,
+  employmentTypes,
   leaveRequests,
   leaveTypes,
   overtimeRequests,
@@ -34,13 +35,18 @@ export async function loadPayrollInputs(period: { start: Date; end: Date; startD
       startDate: employees.startDate,
       endDate: employees.endDate,
       department: departments.name,
+      employmentTypeCode: employmentTypes.code,
       baseSalary: employees.baseSalary,
       payrollData: employees.payrollData,
       weekdayMultiplier: employees.otWeekdayMultiplier,
       holidayMultiplier: employees.otHolidayMultiplier,
       workHoursPerDay: employees.workHoursPerDay,
       weeklyHolidays: employees.weeklyHolidays,
-    }).from(employees).leftJoin(departments, eq(employees.departmentId, departments.id)).where(and(
+    })
+      .from(employees)
+      .leftJoin(departments, eq(employees.departmentId, departments.id))
+      .leftJoin(employmentTypes, eq(employees.employmentTypeId, employmentTypes.id))
+      .where(and(
       lt(employees.startDate, period.endExclusiveDate),
       or(isNull(employees.endDate), gte(employees.endDate, period.startDate)),
     )).orderBy(asc(employees.code)),
@@ -87,7 +93,9 @@ export async function loadPayrollRun(year: number, month: number) {
 }
 
 type PayrollInputs = Awaited<ReturnType<typeof loadPayrollInputs>>;
-export type PayrollEmployeeInput = PayrollInputs["employees"][number];
+export type PayrollEmployeeInput = Omit<PayrollInputs["employees"][number], "employmentTypeCode"> & {
+  employmentTypeCode?: string | null;
+};
 export type PayrollOvertimeInput = PayrollInputs["overtime"][number];
 export type PayrollLeaveInput = PayrollInputs["leaves"][number];
 export type PayrollRunRecord = NonNullable<Awaited<ReturnType<typeof loadPayrollRun>>>;

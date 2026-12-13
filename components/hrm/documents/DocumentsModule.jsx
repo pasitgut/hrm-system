@@ -394,7 +394,7 @@ export default function DocumentsModule() {
               <SelectItem id={ALL_FILTER_VALUE}>พนักงานทั้งหมด</SelectItem>
               {employeeOptions.map((employee) => (
                 <SelectItem key={employee.id} id={employee.id}>
-                  {employee.code} · {employee.name}
+                  {employee.code ? `${employee.code} · ` : ""}{employee.name}
                 </SelectItem>
               ))}
             </Select>
@@ -564,7 +564,7 @@ export default function DocumentsModule() {
             >
               {employees.map((employee) => (
                 <SelectItem key={employee.id} id={employee.id}>
-                  {employee.code} · {employee.firstName} {employee.lastName}
+                  {employee.code ? `${employee.code} · ` : ""}{employee.firstName} {employee.lastName}
                 </SelectItem>
               ))}
             </Select>
