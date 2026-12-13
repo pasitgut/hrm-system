@@ -8,6 +8,7 @@ import {
   hardDeleteAdminRow,
   updateAdminRow,
 } from "@/lib/admin-data/service";
+import { proxyLineAdminDelete, proxyLineAdminUpdate, shouldProxyLineAdmin } from "@/lib/line/admin-proxy";
 
 type RouteContext = { params: Promise<{ table: string; id: string }> };
 
@@ -39,6 +40,11 @@ export const PATCH = withApiAuth(async (request: NextRequest, context: RouteCont
     return jsonError(400, "Invalid request body");
   }
 
+  // Phase 5 P5-06: line_* edits proxy to line-bot-service when configured.
+  if (shouldProxyLineAdmin(table)) {
+    return proxyLineAdminUpdate(table, id, body as Record<string, unknown>);
+  }
+
   try {
     const item = await updateAdminRow(table, id, body as Record<string, unknown>, actor);
     return NextResponse.json({ item });
@@ -52,6 +58,12 @@ export const DELETE = withApiAuth(async (request: NextRequest, context: RouteCon
   const actor = await requireAdminDataApiUser(request);
   const { table, id } = await context.params;
   if (!isAdminTableKey(table)) return jsonError(404, "ไม่พบตารางข้อมูลที่ระบุ");
+
+  // Phase 5 P5-06: line_* deletes proxy to line-bot-service when configured.
+  // (The GET delete-impact preview above/below stays on the local read path.)
+  if (shouldProxyLineAdmin(table)) {
+    return proxyLineAdminDelete(table, id);
+  }
 
   try {
     return NextResponse.json(await hardDeleteAdminRow(table, id, actor));

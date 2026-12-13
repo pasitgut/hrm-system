@@ -5,6 +5,10 @@
 > **ระยะเวลาประมาณ:** 4–5 วัน  
 > **Deploy Target:** **Vercel Serverless Functions (Region `sin1`, `maxDuration = 60`)** + **Cloudflare Cron (ทุก 5 นาที)** + **Supabase Free** (Schema `line`)
 
+
+
+> **สถานะการลงมือ (2026-12-13):** โค้ด `P5-01`–`P5-06` เสร็จแล้วตามแพทเทิร์น Phase 1–4: `services/line-bot-service` (ElysiaJS + Bun, `sin1`, port 4005) ใช้ raw-body webhook, retry endpoint สำหรับ Cloudflare Cron ทุก 5 นาที (เปิด cron ใน `infra/gateway/wrangler.toml` แล้ว พร้อม daily `/api/system/ready`), รับ `POST /v1/events/leave-changed` แบบ idempotent; ฝั่ง `hrm-core-api` มี internal LINE/Leave endpoints ครบพร้อม idempotency ledger (migration 0038) และ notify แบบ non-blocking หลัง commit, ฝั่ง monolith `enqueueLeaveChange` ยังเขียน DB outbox เดิมควบคู่กับการยิง event ให้ bot (dedupe ด้วย operation_key จึงไม่ส่งซ้ำ) — bot ใช้ core ผ่าน HTTP เมื่อตั้ง `HRM_CORE_API_URL` และ fallback โลคอลเมื่อไม่ตั้ง; admin data ตาราง `line_*` proxy ไป bot เมื่อตั้ง `LINE_BOT_SERVICE_URL` เหลือ **`P5-07` Deploy + สลับ Gateway** และ **`P5-08` E2E ตาม runbook** — `bun run test:packages` 64 tests ผ่าน, `next build` ผ่าน
+
 ---
 
 ## 1. เป้าหมาย & ขอบเขต (Scope)
@@ -70,19 +74,19 @@ INTERNAL_SERVICE_SECRET=
 
 ## 3. รายการ Task ย่อย (Task Breakdown)
 
-- [ ] **`P5-01` Scaffold `services/line-bot-service`**
+- [x] **`P5-01` Scaffold `services/line-bot-service`**
   - สร้าง ElysiaJS + Bun project + `vercel.json` (`bunVersion: "1.x"`, `regions: ["sin1"]`, `maxDuration: 60`)
-- [ ] **`P5-02` ย้าย LINE Bot, Messages, Calendar & Outbox Worker**
+- [x] **`P5-02` ย้าย LINE Bot, Messages, Calendar & Outbox Worker**
   - ย้าย `lib/line/*` เข้า `services/line-bot-service/src/`
   - สร้าง Routes: `POST /api/line/webhook` (parse: `"text"` เพื่อรักษา Raw Body), `POST /api/internal/integrations/retry`, `POST /v1/events/leave-changed`, `GET /health`
-- [ ] **`P5-03` สร้าง Internal LINE & Leave Endpoints ใน `hrm-core-api`**
+- [x] **`P5-03` สร้าง Internal LINE & Leave Endpoints ใน `hrm-core-api`**
   - Implement `/internal/line/{register,actor/:lineUid}`
   - Implement `/internal/leave/{types,statistics/:employeeId}`, `POST /internal/leave`, `POST /internal/leave/:id/{decision,cancel}`
-- [ ] **`P5-04` ปรับ `lib/leave/commands.ts` ใน `hrm-core-api`**
+- [x] **`P5-04` ปรับ `lib/leave/commands.ts` ใน `hrm-core-api`**
   - แทนที่ `enqueueLeaveChange(tx, ...)` (ที่เขียนตรงลง `line_integration_jobs`) ด้วยการส่ง Event ไปยัง `line-bot-service` (`POST /v1/events/leave-changed`) แบบ Non-blocking + Retryable Outbox
-- [ ] **`P5-05` ตั้ง Cloudflare Workers Cron Triggers**
+- [x] **`P5-05` ตั้ง Cloudflare Workers Cron Triggers**
   - เปิดใช้งาน `scheduled()` ใน `infra/gateway/src/index.ts` เพื่อยิง `POST /api/internal/integrations/retry` ทุก 5 นาที และ `GET /api/system/ready` วันละ 1 ครั้ง
-- [ ] **`P5-06` ปรับ Admin Data (`/settings/admin-data`) สำหรับตาราง `line_*`**
+- [x] **`P5-06` ปรับ Admin Data (`/settings/admin-data`) สำหรับตาราง `line_*`**
   - เพิ่ม Internal Admin Read/Edit Endpoint ใน `line-bot-service` สำหรับ `line_calendar_events`, `line_integration_jobs`, `line_bot_states`, `line_webhook_events` และให้ `hrm-core-api` Proxy มาเรียกแทนการ Query ข้ามโดเมน
 - [ ] **`P5-07` สลับ Gateway & Deploy**
   - Deploy `services/line-bot-service` ขึ้น Vercel (`sin1`, Bun Runtime)

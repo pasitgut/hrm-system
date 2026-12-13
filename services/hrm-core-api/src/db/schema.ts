@@ -47,6 +47,17 @@ export const lineLinkCodes = pgTable("line_link_codes", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
 
+// Phase 5: idempotency ledger for write commands arriving from
+// line-bot-service (create/decide/cancel leave). Keyed by the bot's
+// Idempotency-Key (webhook event id), storing the first successful response
+// so LINE webhook retries never create duplicate leave requests.
+export const lineBotCommandKeys = pgTable("line_bot_command_keys", {
+  key: varchar("key", { length: 200 }).primaryKey(),
+  leaveId: uuid("leave_id"),
+  response: jsonb("response").$type<Record<string, unknown>>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const lineIntegrationJobs = pgTable("line_integration_jobs", {
   id: uuid("id").defaultRandom().primaryKey(),
   operationKey: text("operation_key").notNull().unique(),

@@ -33,6 +33,38 @@ export type CoreEmployeeDirectoryEntry = {
   active: boolean;
 };
 
+// Phase 5 P5-03: LINE bot internal contracts.
+export type LineActor = {
+  active: boolean;
+  employeeId: string;
+  userId: string;
+  permissions: string[];
+  firstName: string;
+};
+
+export type LineRecipient = {
+  active: boolean;
+  employeeId: string;
+  lineUid: string | null;
+  deletedAt: string | null;
+  isActive: boolean;
+  mustChangePassword: boolean;
+  permissions: string[];
+};
+
+export type CoreLeaveType = {
+  code: string;
+  name: string;
+  isActive: boolean;
+  [key: string]: unknown;
+};
+
+export type CoreLeaveStatistics = { sick: string; personal: string; birthday: string };
+
+export type LineRegisterResult =
+  | { success: true; unavailable: boolean; name: string }
+  | { success: false; unavailable?: boolean; alreadyRegistered?: boolean; alreadyLinked?: boolean; name?: string };
+
 export function createCoreApiClient(config: CoreApiClientConfig) {
   const {
     baseUrl,
@@ -81,6 +113,129 @@ export function createCoreApiClient(config: CoreApiClientConfig) {
       });
       directoryCache.set(cacheKey, { employees: result.employees, expiresAt: now() + directoryCacheTtlMs });
       return result;
+    },
+
+    // --- Phase 5: LINE internal endpoints ---
+    registerLineUser(lineUid: string, empCode: string, requestId?: string) {
+      return serviceFetchJson<LineRegisterResult>({
+        baseUrl,
+        path: "/internal/line/register",
+        method: "POST",
+        body: { lineUid, empCode },
+        internalSecret,
+        requestId,
+        timeoutMs,
+        serviceName: "hrm-core-api",
+        fetchImpl,
+      });
+    },
+
+    getLineActor(lineUid: string, requestId?: string) {
+      return serviceFetchJson<LineActor>({
+        baseUrl,
+        path: `/internal/line/actor/${encodeURIComponent(lineUid)}`,
+        internalSecret,
+        requestId,
+        timeoutMs,
+        serviceName: "hrm-core-api",
+        fetchImpl,
+      });
+    },
+
+    getLineRecipient(employeeId: string, requestId?: string) {
+      return serviceFetchJson<LineRecipient>({
+        baseUrl,
+        path: `/internal/line/recipient/${encodeURIComponent(employeeId)}`,
+        internalSecret,
+        requestId,
+        timeoutMs,
+        serviceName: "hrm-core-api",
+        fetchImpl,
+      });
+    },
+
+    getInternalLeaveTypes(requestId?: string) {
+      return serviceFetchJson<{ leaveTypes: CoreLeaveType[] }>({
+        baseUrl,
+        path: "/internal/leave/types",
+        internalSecret,
+        requestId,
+        timeoutMs,
+        serviceName: "hrm-core-api",
+        fetchImpl,
+      });
+    },
+
+    getInternalLeaveStatistics(employeeId: string, year?: number, requestId?: string) {
+      const query = year ? `?year=${year}` : "";
+      return serviceFetchJson<{ statistics: CoreLeaveStatistics }>({
+        baseUrl,
+        path: `/internal/leave/statistics/${encodeURIComponent(employeeId)}${query}`,
+        internalSecret,
+        requestId,
+        timeoutMs,
+        serviceName: "hrm-core-api",
+        fetchImpl,
+      });
+    },
+
+    createInternalLeave(
+      payload: { actorLineUid: string; input: Record<string, unknown>; channel?: string },
+      idempotencyKey?: string,
+      requestId?: string,
+    ) {
+      return serviceFetchJson<{ id: string; replayed?: boolean }>({
+        baseUrl,
+        path: "/internal/leave",
+        method: "POST",
+        body: payload,
+        headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
+        internalSecret,
+        requestId,
+        timeoutMs,
+        serviceName: "hrm-core-api",
+        fetchImpl,
+      });
+    },
+
+    decideInternalLeave(
+      id: string,
+      payload: { actorLineUid: string; decision: "approved" | "rejected"; note?: string | null; expectedRevision?: string },
+      idempotencyKey?: string,
+      requestId?: string,
+    ) {
+      return serviceFetchJson<{ id: string; replayed?: boolean }>({
+        baseUrl,
+        path: `/internal/leave/${encodeURIComponent(id)}/decision`,
+        method: "POST",
+        body: payload,
+        headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
+        internalSecret,
+        requestId,
+        timeoutMs,
+        serviceName: "hrm-core-api",
+        fetchImpl,
+      });
+    },
+
+    cancelInternalLeave(
+      id: string,
+      payload: { actorLineUid: string },
+      idempotencyKey?: string,
+      requestId?: string,
+    ) {
+      return serviceFetchJson<{ id: string; replayed?: boolean }>({
+        baseUrl,
+        path: `/internal/leave/${encodeURIComponent(id)}/cancel`,
+        method: "POST",
+        body: payload,
+        headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
+        internalSecret,
+        requestId,
+        timeoutMs,
+        serviceName: "hrm-core-api",
+        fetchImpl,
+      });
     },
   };
 }

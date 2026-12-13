@@ -12,9 +12,13 @@ EXPORT_ORIGIN = ""
 MEETING_ORIGIN = ""
 LINE_BOT_ORIGIN = ""
 
-# Enable in Phase 5 once line-bot-service and hrm-core-api are deployed:
-# [triggers]
-# crons = [
-#   "*/5 * * * *", # LINE & Google Calendar outbox retry
-#   "0 1 * * *"    # Daily Supabase keep-alive ping (08:00 ICT)
-# ]
+# Phase 5 P5-05: Cloudflare Cron triggers (free, no credit card).
+# scheduled() in src/index.ts fires:
+#   */5 * * * *  -> POST /api/internal/integrations/retry (LINE & Calendar outbox)
+#   0 1 * * *    -> GET  /api/system/ready (daily Supabase keep-alive, 08:00 ICT)
+# Requires LINE_BOT_ORIGIN + LINE_INTEGRATION_SECRET (and CORE_API_ORIGIN) secrets.
+[triggers]
+crons = [
+  "*/5 * * * *",
+  "0 1 * * *",
+]

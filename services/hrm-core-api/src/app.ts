@@ -1,11 +1,12 @@
 import { Elysia } from "elysia";
 import { createRequestLoggerPlugin } from "@hrm/logger/elysia";
 import { registerAuthRoutes, type AuthRoutesOptions } from "./modules/auth/routes";
+import { registerLineRoutes, type LineRoutesOptions } from "./modules/line/routes";
 import { registerSystemRoutes } from "./modules/system/routes";
 import type { SqlExecutor, SystemOptions } from "./modules/system/service";
 import { registerLegacyAdapter } from "./legacy-adapter";
 
-export type HrmCoreAppOptions = AuthRoutesOptions & SystemOptions & {
+export type HrmCoreAppOptions = AuthRoutesOptions & LineRoutesOptions & SystemOptions & {
   sql?: SqlExecutor;
   disableRequestLogs?: boolean;
   enableLegacyAdapter?: boolean;
@@ -30,6 +31,7 @@ export function createHrmCoreApp(options: HrmCoreAppOptions = {}) {
   // Native core routes first (P3-02), then the legacy-handler adapter
   // (P3-03..P3-06) as the /api/* catch-all.
   registerAuthRoutes(app, options);
+  registerLineRoutes(app, options);
   registerSystemRoutes(app, options);
 
   if (options.enableLegacyAdapter !== false) {

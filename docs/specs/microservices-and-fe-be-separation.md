@@ -387,14 +387,14 @@ hrm-system/
 - [x] `P4-06` ลบ `playwright-core` และ `lib/meeting/chromium.ts` ออกจากทั้ง Repository (ตรวจแล้ว 0 ครั้งใน `package.json`/`bun.lock`/ซอร์ส) + ย้าย migration 0036 (9 ตาราง) ให้ `services/meeting-service/drizzle/` เป็นเจ้าของ, เพิ่ม `MEETING_DATABASE_URL` env สำหรับแยก DB ในอนาคต
 - [ ] `P4-07` สลับ Gateway `/api/meeting/*` → `meeting-service` + ทดสอบ End-to-End (`/meetings`, `/join/[token]`, `/feedback`, `/internal-errors`, Export PDF/XLSX/HTML) + Deploy
 
-### Phase 5: แยก `line-bot-service` (4–5 วัน)
-- [ ] `P5-01` สร้าง `services/line-bot-service` (ElysiaJS + Bun + `vercel.json` `sin1`)
-- [ ] `P5-02` ย้าย `lib/line/*`, `app/api/line/webhook`, `app/api/internal/integrations/retry` เข้า `services/line-bot-service`
-- [ ] `P5-03` เพิ่ม Internal Endpoints ใน `hrm-core-api`: `/internal/line/{register,actor/:uid}`, `/internal/leave/{types,statistics/:empId}`, `POST /internal/leave`, `/internal/leave/:id/{decision,cancel}`
-- [ ] `P5-04` ปรับ `lib/leave/commands.ts` ใน `hrm-core-api` ให้ส่ง Event `POST /v1/events/leave-changed` (พร้อม Outbox/Idempotency-Key) แจ้ง `line-bot-service` แทนการเขียนตาราง LINE ตรง
-- [ ] `P5-05` ตั้ง Cloudflare Workers Cron Trigger ใน `infra/gateway/wrangler.toml` (ทุก 5 นาที → `POST /api/internal/integrations/retry` + วันละ 1 ครั้ง → `GET /api/system/ready`)
-- [ ] `P5-06` ปรับ Admin Data ใน `hrm-core-api` ให้ Proxy ตาราง `line_*` ไปยัง Internal Admin API ของ `line-bot-service`
-- [ ] `P5-07` สลับ Gateway `/api/line/webhook` (preserve raw body) และ `/api/internal/integrations/retry` → `line-bot-service`
+### Phase 5: แยก `line-bot-service` (4–5 วัน) — ✅ โค้ดเสร็จแล้ว (รอ Deploy + E2E `P5-07/P5-08`)
+- [x] `P5-01` สร้าง `services/line-bot-service` (ElysiaJS + Bun + `vercel.json` `sin1`, port 4005)
+- [x] `P5-02` ย้าย `lib/line/*`, `app/api/line/webhook`, `app/api/internal/integrations/retry` เข้า `services/line-bot-service` — webhook อ่าน raw body ตรวจ `x-line-signature` ก่อน parse, retry endpoint ตรวจ `LINE_INTEGRATION_SECRET` แบบเดิม, migration 0029 (5 ตาราง) ย้ายให้ service เป็นเจ้าของ + `LINE_DATABASE_URL` env; monolith คง handler เดิมไว้ rollback (`LINE_BOT_ENABLED=false` หรือสลับ Gateway กลับ)
+- [x] `P5-03` เพิ่ม Internal Endpoints ใน `hrm-core-api`: `/internal/line/{register,actor/:lineUid,recipient/:employeeId}`, `/internal/leave/{types,statistics/:employeeId}`, `POST /internal/leave`, `/internal/leave/:id/{decision,cancel}` — write endpoints รองรับ `Idempotency-Key` (ตาราง `line_bot_command_keys`, migration 0038) กัน webhook retry สร้างใบลาซ้ำ
+- [x] `P5-04` ปรับ `lib/leave/commands.ts`/`lib/line/outbox.ts` ให้ส่ง Event `POST /v1/events/leave-changed` (พร้อม Outbox เดิมใน DB + `Idempotency-Key: leave:<id>:<status>:<revision>`) แบบ fire-and-forget — bot ล่ม/ช้าไม่ทำให้การยื่น-อนุมัติบนเว็บพัง, bot dedupe ด้วย operation_key; ฝั่ง core-api endpoints เรียก `notifyLeaveChanged` หลัง tx commit สำเร็จเท่านั้น
+- [x] `P5-05` ตั้ง Cloudflare Workers Cron Trigger ใน `infra/gateway/wrangler.toml` (ทุก 5 นาที → `POST /api/internal/integrations/retry` + วันละ 1 ครั้ง → `GET /api/system/ready`) — `scheduled()` มีอยู่แล้วตั้งแต่ Phase 0 + tests ครอบคลุม
+- [x] `P5-06` ปรับ Admin Data ใน `hrm-core-api` ให้ Proxy ตาราง `line_*` ไปยัง Internal Admin API ของ `line-bot-service` (`GET/PATCH/DELETE /internal/admin/line/:table[/:id]` ฝั่ง bot, proxy ใน `app/api/admin-data/**` เมื่อตั้ง `LINE_BOT_SERVICE_URL`; authorization ยังตรวจที่ route handler เดิมก่อน proxy)
+- [ ] `P5-07` สลับ Gateway `/api/line/webhook` (preserve raw body) และ `/api/internal/integrations/retry` → `line-bot-service` (route table พร้อมแล้วตั้งแต่ Phase 0, ตั้ง `LINE_BOT_ORIGIN` ตอน deploy)
 - [ ] `P5-08` ทดสอบ End-to-End ตาม `docs/runbooks/line-cutover.md` + Deploy
 
 ### Phase 6 (Optional — ทำเมื่อทีมหรือปริมาณงานโตขึ้น): แยก `asset-service` & Physical DB Split
