@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AgreementDocxEditor } from "@/components/hrm/assets/AgreementDocxEditor";
 import { useHrmRole } from "@/components/hrm/HrmShell";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { canEditAgreement } from "@/asset-borrowing/domain/asset";
 import { canManageAssets } from "@/lib/auth/permissions";
 
@@ -34,6 +35,7 @@ export default function AgreementDocumentEditorPage({ requestId }) {
   const [body, setBody] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -110,6 +112,15 @@ export default function AgreementDocumentEditorPage({ requestId }) {
 
   return (
     <main className="flex h-dvh min-w-0 flex-col overflow-hidden bg-muted">
+      <ConfirmDialog
+        open={exitConfirmOpen}
+        onOpenChange={setExitConfirmOpen}
+        title="ออกจากหน้านี้โดยไม่บันทึก?"
+        description="มีการแก้ไขที่ยังไม่ได้บันทึก ต้องการออกจากเอกสารหรือไม่?"
+        confirmLabel="ออกโดยไม่บันทึก"
+        destructive={false}
+        onConfirm={() => router.push("/assets")}
+      />
       <header className="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border bg-background px-3 py-2.5 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <Link
@@ -127,8 +138,8 @@ export default function AgreementDocumentEditorPage({ requestId }) {
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {dirty ? <span className="hidden text-xs text-muted-foreground sm:inline">มีการแก้ไขที่ยังไม่บันทึก</span> : null}
-          <Button type="button" variant="outline" disabled={saving} onClick={(event) => {
-            if (dirty && !window.confirm("มีการแก้ไขที่ยังไม่ได้บันทึก ต้องการออกจากเอกสารหรือไม่?")) return;
+          <Button type="button" variant="outline" disabled={saving} onClick={() => {
+            if (dirty) { setExitConfirmOpen(true); return; }
             router.push("/assets");
           }}>
             ยกเลิก

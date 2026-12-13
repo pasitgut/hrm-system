@@ -22,6 +22,7 @@ import {
 import { api, apiFormData, ApiRequestError, fetcher } from "./client";
 import { optimizeImageFile } from "@/lib/client/optimize-image";
 import { uploadImage } from "@/lib/client/upload-image";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   feedbackValidationFieldLabels,
   validateFeedbackSubmission,
@@ -1462,6 +1463,7 @@ export function FeedbackDashboard({
   const [costDetailsOpen, setCostDetailsOpen] = useState(false);
   const [editing, setEditing] = useState<FeedbackRecord | null>(null);
   const [pending, setPending] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<FeedbackRecord | null>(null);
   const [actionError, setActionError] = useState("");
   const [actionFieldErrors, setActionFieldErrors] = useState<FeedbackValidationErrors>({});
   const [toast, setToast] = useState("");
@@ -1604,12 +1606,15 @@ export function FeedbackDashboard({
     }
   };
 
-  const removeFeedback = async (record: FeedbackRecord) => {
+  const removeFeedback = (record: FeedbackRecord) => {
     if (!canEdit) return;
-    const recordName = record.sentiment === "late"
-      ? record.house_number && `บ้านเลขที่ ${record.house_number}`
-      : record.customer_name;
-    if (!window.confirm(`ลบรายการ ${recordName || "Feedback นี้"} หรือไม่?`)) return;
+    setPendingDelete(record);
+  };
+
+  const executeRemoveFeedback = async () => {
+    const record = pendingDelete;
+    if (!record) return;
+    setPendingDelete(null);
     setPending(true);
     setActionError("");
     try {
@@ -2211,6 +2216,19 @@ export function FeedbackDashboard({
           </div>
         )}
       </section>
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => { if (!open) setPendingDelete(null); }}
+        title="ลบรายการนี้?"
+        description={
+          pendingDelete
+            ? `ลบรายการ ${pendingDelete.sentiment === "late" ? (pendingDelete.house_number && `บ้านเลขที่ ${pendingDelete.house_number}`) : pendingDelete.customer_name || "Feedback นี้"} อย่างถาวร รายการนี้จะไม่ปรากฏในรายงานอีก`
+            : undefined
+        }
+        confirmLabel="ลบรายการ"
+        pending={pending}
+        onConfirm={() => void executeRemoveFeedback()}
+      />
     </section>
   );
 }

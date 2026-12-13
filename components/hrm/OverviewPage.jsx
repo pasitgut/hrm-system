@@ -8,18 +8,22 @@ import {
   RiFileChartLine,
   RiTimerLine,
   RiUserSharedLine,
+  RiTaskLine,
 } from "@remixicon/react";
 import { Button } from "@/components/ui/button";
 import { useHrmRole } from "@/components/hrm/HrmShell";
 import { LeaveSummaryView } from "@/components/hrm/leave/LeaveSummaryView";
 import { PageHeader, SectionHeading } from "@/components/hrm/PageHeader";
 import { canAccessPage } from "@/lib/auth/page-access";
-import { canManageOwnOtRequests } from "@/lib/auth/permissions";
+import { canManageOwnLeaveRequests, canManageOwnOtRequests } from "@/lib/auth/permissions";
 
 function QuickLinks({ permissions }) {
   const items = [
     ...(canAccessPage(permissions, "leave")
       ? [{ label: "จัดการคำขอลา", description: "ยื่นคำขอและตรวจสอบสิทธิ์วันลา", icon: RiCalendarTodoLine, href: "/leave" }]
+      : []),
+    ...(canAccessPage(permissions, "work")
+      ? [{ label: "ติดตามงานวันนี้", description: "ดูและอัปเดตสถานะงานที่ได้รับมอบหมาย", icon: RiTaskLine, href: "/work-tracking" }]
       : []),
     ...(canAccessPage(permissions, "ot")
       ? [{ label: "จัดการคำขอ OT", description: "ยื่นคำขอและดูชั่วโมงที่อนุมัติ", icon: RiTimerLine, href: "/ot" }]
@@ -59,6 +63,7 @@ export default function OverviewPage() {
   const canOpenOt = canAccessPage(permissions, "ot");
   const canOpenLeave = canAccessPage(permissions, "leave");
   const canRequestOt = canOpenOt && canManageOwnOtRequests(permissions);
+  const canRequestLeave = canOpenLeave && canManageOwnLeaveRequests(permissions);
 
   return (
     <div className="hrm-page">
@@ -66,8 +71,13 @@ export default function OverviewPage() {
         eyebrow="HRM · พื้นที่ทำงาน"
         title="ภาพรวม"
         description="ติดตามสิทธิ์วันลาและไปยังงานที่ต้องทำได้จากจุดเดียว"
-        actions={canOpenReports || canRequestOt ? (
+        actions={canOpenReports || canRequestOt || canRequestLeave ? (
           <>
+            {canRequestLeave ? (
+              <Button leadingIcon={RiCalendarTodoLine} onClick={() => router.push("/leave")}>
+                ยื่นขอลา
+              </Button>
+            ) : null}
             {canOpenReports ? (
               <Button variant="outline" leadingIcon={RiFileChartLine} onClick={() => router.push("/reports")}>
                 ดูรายงาน

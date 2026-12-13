@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cx } from "@/utils/cx";
 import { canExportAgreementDocument, isAssetFormOnly, matchesAssetAgreementFilter } from "@/asset-borrowing/domain/asset";
 import { agreementBodyPreviewText, agreementDocumentHtml, downloadAgreementDocument } from "@/components/hrm/assets/agreementPrint";
@@ -250,6 +251,7 @@ function AssetRequestCard({ item, isManager, employeeId = "", employeeCode, agre
   const [returnImageUrl, setReturnImageUrl] = useState("");
   const [agreementReadConfirmed, setAgreementReadConfirmed] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [confirmHideOpen, setConfirmHideOpen] = useState(false);
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
   const [exportingAgreement, setExportingAgreement] = useState(false);
@@ -513,9 +515,7 @@ function AssetRequestCard({ item, isManager, employeeId = "", employeeCode, agre
             </section> : null}
 
             {isManager && (item.status === "rejected" || item.status === "returned") ? <div className="flex justify-end border-t border-border pt-3">
-              <Button type="button" size="xs" variant="ghost" leadingIcon={RiDeleteBinLine} disabled={busy} onClick={() => {
-                if (window.confirm("ต้องการซ่อนคำขอนี้จากรายการหรือไม่? ประวัติยังคงอยู่ในระบบ")) void action({}, "DELETE");
-              }}>นำออกจากรายการ</Button>
+              <Button type="button" size="xs" variant="ghost" leadingIcon={RiDeleteBinLine} disabled={busy} onClick={() => setConfirmHideOpen(true)}>นำออกจากรายการ</Button>
             </div> : null}
           </div>
           {actionError && !signing && !(isManager && item.status === "returnPending") ? <p role="alert" className="text-xs leading-5 text-status-danger lg:col-span-2">{actionError}</p> : null}
@@ -567,6 +567,15 @@ function AssetRequestCard({ item, isManager, employeeId = "", employeeCode, agre
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={confirmHideOpen}
+        onOpenChange={setConfirmHideOpen}
+        title="นำคำขอนี้ออกจากรายการ?"
+        description="คำขอนี้จะไม่แสดงในรายการอีก แต่ประวัติยังคงอยู่ในระบบและเรียกดูย้อนหลังได้"
+        confirmLabel="นำออกจากรายการ"
+        pending={busy}
+        onConfirm={() => { setConfirmHideOpen(false); void action({}, "DELETE"); }}
+      />
     </>
   );
 }

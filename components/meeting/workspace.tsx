@@ -32,6 +32,7 @@ import {
   CircleAlert,
 } from "lucide-react";
 import { logout } from "@/lib/client/auth";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { getRoleShortLabel } from "@/lib/auth/roles";
 import { api, fetcher } from "./client";
 import { FontScaleControl } from "./font-scale";
@@ -316,13 +317,17 @@ export function Workspace({ selection }: { selection: string }) {
     setDrawer(false);
     router.push(path);
   };
-  const removeMeeting = async (meeting: Meeting) => {
-    if (
-      !window.confirm(
-        `ลบการประชุม “${meeting.title}” ใช่หรือไม่?\n\nข้อมูลผู้เข้าร่วม หัวข้อ ข้อเสนอแนะ การลงชื่อ และผลประเมินของการประชุมนี้จะถูกลบด้วย`,
-      )
-    )
-      return;
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
+  const removeMeeting = (meeting: Meeting) => {
+    setConfirmState({
+      title: `ลบการประชุม “${meeting.title}”?`,
+      message: "ข้อมูลผู้เข้าร่วม หัวข้อ ข้อเสนอแนะ การลงชื่อ และผลประเมินของการประชุมนี้จะถูกลบด้วย",
+      confirmLabel: "ลบการประชุม",
+      onConfirm: () => void executeRemoveMeeting(meeting),
+    });
+  };
+
+  const executeRemoveMeeting = async (meeting: Meeting) => {
     setDeletingMeetingId(meeting.id);
     try {
       await api(`/api/meeting/app/meetings/${meeting.id}`, {}, "DELETE");
@@ -550,6 +555,19 @@ export function Workspace({ selection }: { selection: string }) {
         className={`workspace-main ${selection === "feedback" || selection === "internal-errors" ? "feedback-workspace" : ""}`}
         inert={drawer && isMobile}
       >
+        <ConfirmDialog
+          open={confirmState !== null}
+          onOpenChange={(open) => { if (!open) setConfirmState(null); }}
+          title={confirmState?.title ?? ""}
+          description={confirmState?.message}
+          confirmLabel={confirmState?.confirmLabel ?? "ยืนยัน"}
+          destructive={confirmState?.destructive ?? true}
+          onConfirm={() => {
+            const action = confirmState;
+            setConfirmState(null);
+            action?.onConfirm();
+          }}
+        />
         {toast && (
           <div className="toast" role="status">
             <CheckCircle2 size={18} />
@@ -771,8 +789,8 @@ export function Workspace({ selection }: { selection: string }) {
               aria-labelledby={`tab-${tab}`}
             >
               {tab === "overview" && <Overview data={data} save={save} canManageWork={canEditWork} />}
-              {tab === "topics" && <Topics data={data} save={save} canManageWork={canEditWork} />}
-              {tab === "suggestions" && <Suggestions data={data} save={save} canManageWork={canEditWork} />}
+              {tab === "topics" && <Topics data={data} save={save} canManageWork={canEditWork} onMessage={setToast} />}
+              {tab === "suggestions" && <Suggestions data={data} save={save} canManageWork={canEditWork} onMessage={setToast} />}
               {tab === "evaluation" && canAccessEvaluations && <Evaluations data={data} save={save} canManageWork={canEditWork} />}
               {tab === "attendance" && (
                 <Attendance
@@ -800,14 +818,15 @@ export function Workspace({ selection }: { selection: string }) {
                 <button
                   className="text-button"
                   disabled={commandPending}
-                  onClick={() => {
-                    if (
-                      confirm(
-                        "ปิดการประชุมนี้? พนักงานจะไม่สามารถลงชื่อหรือเสนอหัวข้อใหม่ได้ แต่หัวหน้ายังแก้ไขบันทึกได้",
-                      )
-                    )
-                      run({ kind: "complete" });
-                  }}
+                  onClick={() =>
+                    setConfirmState({
+                      title: "ปิดการประชุมนี้?",
+                      message: "พนักงานจะไม่สามารถลงชื่อหรือเสนอหัวข้อใหม่ได้ แต่หัวหน้ายังแก้ไขบันทึกได้",
+                      confirmLabel: "ปิดการประชุม",
+                      destructive: false,
+                      onConfirm: () => void run({ kind: "complete" }),
+                    })
+                  }
                 >
                   ปิดการประชุม
                 </button>
@@ -990,6 +1009,15 @@ type SectionProps = {
   data: MeetingData;
   save: (body: unknown) => Promise<void>;
   canManageWork: boolean;
+  onMessage?: (message: string) => void;
+};
+
+type ConfirmState = {
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  destructive?: boolean;
+  onConfirm: () => void;
 };
 function Overview({ data, save, canManageWork }: SectionProps) {
   const { data: employees } = useSWR<Employee[]>(
@@ -1213,9 +1241,23 @@ function TopicForm({
     </ActionForm>
   );
 }
-function Topics({ data, save, canManageWork }: SectionProps) {
+function Topics({ data, save, canManageWork, onMessage }: SectionProps) {
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   return (
     <>
+      <ConfirmDialog
+        open={confirmState !== null}
+        onOpenChange={(open) => { if (!open) setConfirmState(null); }}
+        title={confirmState?.title ?? ""}
+        description={confirmState?.message}
+        confirmLabel={confirmState?.confirmLabel ?? "ยืนยัน"}
+        destructive={confirmState?.destructive ?? true}
+        onConfirm={() => {
+          const action = confirmState;
+          setConfirmState(null);
+          action?.onConfirm();
+        }}
+      />
       <div className="section-heading">
         <div>
           <h2>หัวข้อประชุม</h2>
@@ -1266,16 +1308,17 @@ function Topics({ data, save, canManageWork }: SectionProps) {
                   <button
                     className="icon-button danger"
                     aria-label={`ลบหัวข้อ ${t.title}`}
-                    onClick={() => {
-                      if (
-                        confirm(
-                          "ลบหัวข้อนี้? ข้อเสนอแนะที่ผูกกับหัวข้อจะกลายเป็นข้อเสนอแนะทั่วไป",
-                        )
-                      )
-                        save({ kind: "delete-topic", id: t.id }).catch((e) =>
-                          alert(e.message),
-                        );
-                    }}
+                    onClick={() =>
+                      setConfirmState({
+                        title: "ลบหัวข้อนี้?",
+                        message: "ข้อเสนอแนะที่ผูกกับหัวข้อจะกลายเป็นข้อเสนอแนะทั่วไป",
+                        confirmLabel: "ลบหัวข้อ",
+                        onConfirm: () =>
+                          save({ kind: "delete-topic", id: t.id }).catch((e) =>
+                            onMessage?.(e instanceof Error ? e.message : String(e)),
+                          ),
+                      })
+                    }
                   >
                     <Trash2 size={15} />
                   </button>
@@ -1292,9 +1335,23 @@ function Topics({ data, save, canManageWork }: SectionProps) {
     </>
   );
 }
-function Suggestions({ data, save, canManageWork }: SectionProps) {
+function Suggestions({ data, save, canManageWork, onMessage }: SectionProps) {
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   return (
     <>
+      <ConfirmDialog
+        open={confirmState !== null}
+        onOpenChange={(open) => { if (!open) setConfirmState(null); }}
+        title={confirmState?.title ?? ""}
+        description={confirmState?.message}
+        confirmLabel={confirmState?.confirmLabel ?? "ยืนยัน"}
+        destructive={confirmState?.destructive ?? true}
+        onConfirm={() => {
+          const action = confirmState;
+          setConfirmState(null);
+          action?.onConfirm();
+        }}
+      />
       <div className="section-heading">
         <div>
           <h2>ข้อเสนอแนะของทีม</h2>
@@ -1358,12 +1415,17 @@ function Suggestions({ data, save, canManageWork }: SectionProps) {
                     {canManageWork && (
                       <button
                         className="text-button danger"
-                        onClick={() => {
-                          if (confirm("ลบข้อเสนอแนะนี้?"))
-                            save({ kind: "delete-suggestion", id: s.id }).catch(
-                              (e) => alert(e.message),
-                            );
-                        }}
+                        onClick={() =>
+                          setConfirmState({
+                            title: "ลบข้อเสนอแนะนี้?",
+                            message: "รายการนี้จะถูกลบอย่างถาวร",
+                            confirmLabel: "ลบข้อเสนอแนะ",
+                            onConfirm: () =>
+                              save({ kind: "delete-suggestion", id: s.id }).catch(
+                                (e) => onMessage?.(e instanceof Error ? e.message : String(e)),
+                              ),
+                          })
+                        }
                       >
                         <Trash2 size={13} />
                         ลบ
@@ -1566,6 +1628,7 @@ function Attendance({
   canManageWork,
 }: SectionProps & { baseUrl?: string; onMessage: (message: string) => void }) {
   const [copied, setCopied] = useState(false);
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const url = `${baseUrl ?? (typeof window !== "undefined" ? window.location.origin : "")}/join/${data.meeting.share_token}`;
   const attendedParticipants = data.participants.filter(
     (participant) => participant.checked_in_at,
@@ -1573,6 +1636,19 @@ function Attendance({
   const attended = attendedParticipants.length;
   return (
     <>
+      <ConfirmDialog
+        open={confirmState !== null}
+        onOpenChange={(open) => { if (!open) setConfirmState(null); }}
+        title={confirmState?.title ?? ""}
+        description={confirmState?.message}
+        confirmLabel={confirmState?.confirmLabel ?? "ยืนยัน"}
+        destructive={confirmState?.destructive ?? true}
+        onConfirm={() => {
+          const action = confirmState;
+          setConfirmState(null);
+          action?.onConfirm();
+        }}
+      />
       <div className="section-heading">
         <div>
           <h2>ลงชื่อเข้าร่วมประชุม</h2>
@@ -1636,14 +1712,15 @@ function Attendance({
           {canManageWork && (
             <button
               className="text-button"
-              onClick={() => {
-                if (
-                  confirm(
-                    "สร้างลิงก์ใหม่? ลิงก์และสิทธิ์ส่งหัวข้อจากลิงก์เดิมจะถูกยกเลิก",
-                  )
-                )
-                  save({ kind: "rotate" }).catch((e) => onMessage(e.message));
-              }}
+              onClick={() =>
+                setConfirmState({
+                  title: "สร้างลิงก์ใหม่?",
+                  message: "ลิงก์และสิทธิ์ส่งหัวข้อจากลิงก์เดิมจะถูกยกเลิก",
+                  confirmLabel: "สร้างลิงก์ใหม่",
+                  onConfirm: () =>
+                    save({ kind: "rotate" }).catch((e) => onMessage(e instanceof Error ? e.message : String(e))),
+                })
+              }
             >
               เปลี่ยนลิงก์
             </button>
