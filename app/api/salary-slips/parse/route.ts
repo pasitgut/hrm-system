@@ -14,7 +14,7 @@ export const POST = salaryRoute(async (request) => {
   await requireApiPermission(request, "salary_slips.export");
 
   if (Number(request.headers.get("content-length") ?? 0) > MAX_TOTAL_BYTES) {
-    throw new SlipError("ไฟล์รวมต้องไม่เกิน 25 MB", 413);
+    throw new SlipError("ไฟล์รวมต้องไม่เกิน 4 MB ต่อครั้ง กรุณาแบ่งไฟล์รายเดือน (ข้อจำกัดแพลตฟอร์มเซิร์ฟเวอร์)", 413);
   }
 
   let form: FormData;

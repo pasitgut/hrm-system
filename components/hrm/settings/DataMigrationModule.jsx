@@ -145,7 +145,7 @@ export default function DataMigrationModule() {
     }
     if (file.size > MAX_MIGRATION_FILE_BYTES) {
       setSelectedFile(null);
-      setError("ไฟล์ต้องมีขนาดไม่เกิน 25 MB");
+      setError("ไฟล์ต้องมีขนาดไม่เกิน 4 MB กรุณาแบ่งไฟล์หรือส่งออกข้อมูลเป็นไฟล์ย่อย");
       return;
     }
 
@@ -318,7 +318,7 @@ export default function DataMigrationModule() {
                   <span className="font-normal text-muted-foreground">({formatBytes(selectedFile.size)})</span>
                 </p>
               ) : (
-                <p className="text-muted-foreground">คลิกเพื่อเลือกไฟล์ Google Sheet (.xlsx) ขนาดไม่เกิน 25 MB</p>
+                <p className="text-muted-foreground">คลิกเพื่อเลือกไฟล์ Google Sheet (.xlsx) ขนาดไม่เกิน 4 MB</p>
               )}
             </div>
             <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-input bg-background px-3 py-1.5 text-xs font-medium text-foreground">
@@ -347,7 +347,7 @@ export default function DataMigrationModule() {
 
         {selectedFile && selectedFile.size > VERCEL_SERVERLESS_WARNING_BYTES ? (
           <p className="rounded-md border border-status-warning/30 bg-status-warning/10 px-3 py-2 text-xs leading-5 text-foreground">
-            ไฟล์มีขนาด {formatBytes(selectedFile.size)} (เกิน 4 MB) หาก Deploy บน Vercel Serverless Function ปกติอาจติดขีดจำกัด 4.5 MB แต่หากใช้งานผ่าน Container / Node Server จะรองรับได้ถึง 25 MB
+            ไฟล์มีขนาด {formatBytes(selectedFile.size)} ระบบรันบนเซิร์ฟเวอร์แบบ Serverless ซึ่งจำกัดขนาดคำขอไว้ที่ 4.5 MB — ไฟล์ที่ใหญ่กว่านี้ควรแบ่งเป็นไฟล์ย่อยก่อนนำเข้า
           </p>
         ) : null}
 

@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { api, apiFormData, ApiRequestError, fetcher } from "./client";
+import { optimizeImageFile } from "@/lib/client/optimize-image";
 import {
   feedbackValidationFieldLabels,
   validateFeedbackSubmission,
@@ -1527,7 +1528,16 @@ export function FeedbackDashboard({
       const payload = new FormData();
       for (const [key, value] of Object.entries(body))
         payload.set(key, value === null ? "" : String(value));
-      for (const image of images) payload.append("images", image, image.name);
+      // Serverless (Vercel) request bodies cap at 4.5 MB platform-wide, and
+      // this form can carry up to 5 images — compress each to <=800 KB on
+      // the client first so the multipart body always fits (fallback: raw).
+      for (const image of images) {
+        const optimized = await optimizeImageFile(image, {
+          maxBytes: 800 * 1024,
+          maxDimension: 1920,
+        }).catch(() => image);
+        payload.append("images", optimized, optimized.name);
+      }
       for (const imageId of removeImageIds) payload.append("removeImageIds", imageId);
       const mutationUrl = (editing ? "/api/meeting/app/feedback/" + editing.id : "/api/meeting/app/feedback")
         + (isInternal ? "?scope=internal" : "");

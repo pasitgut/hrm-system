@@ -1,6 +1,6 @@
 # คู่มือการ Deploy ระบบ HRM ขึ้น Production
 
-เอกสารนี้สรุปสถาปัตยกรรม สภาพแวดล้อมที่ต้องเตรียม การตั้งค่า Environment Variables การ Run Database Migration และขั้นตอนการ Deploy ระบบ `hrm-system` ขึ้น **Vercel** (แนะนำ) หรือ **Docker Container** สำหรับใช้งานจริง
+เอกสารนี้สรุปสถาปัตยกรรม สภาพแวดล้อมที่ต้องเตรียม การตั้งค่า Environment Variables การ Run Database Migration และขั้นตอนการ Deploy ระบบ `hrm-system` ขึ้น **Vercel แบบ Serverless 100%** (ไม่มี Docker/container ใน production อีกต่อไป — เปลี่ยนจาก Container ที่ปลุกช้า/cold start เปิดหน้าเว็บช้า มาเป็น Vercel Serverless Functions ทุกโปรเจกต์)
 
 > [!IMPORTANT]
 > ระบบใช้ **PostgreSQL (Supabase)** ร่วมกับบริการภายนอก **Google Drive** (เก็บเอกสารพนักงานสูงสุด 50 MB) และ **Cloudinary** (เก็บรูปภาพทั้งหมด) โดยไม่มีการเก็บไฟล์ Binary ลงใน Database และระบบได้รับการออกแบบให้เลี่ยงข้อจำกัด Payload **4.5 MB ของ Vercel** แล้ว
@@ -71,7 +71,7 @@ openssl rand -base64 32
 | :--- | :---: | :--- | :--- |
 | `DATABASE_URL` | จำเป็น | Runtime (Vercel / Server) | Supabase Transaction Pooler (`aws-0-<region>.pooler.supabase.com:6543/postgres` — ไม่ต้องใส่ `?pgbouncer=true`) |
 | `DIRECT_DATABASE_URL` | แนะนำ (Migration) | Startup Auto-Migrate / CLI | Supabase Session Pooler (`aws-0-<region>.pooler.supabase.com:5432/postgres`) สำหรับรัน `drizzle/` Migration (รองรับ IPv4 บน Supabase Free ไม่ต้องใช้ `db.*.supabase.co`) |
-| `AUTO_MIGRATE_ON_BOOT` | ไม่บังคับ | Runtime (Vercel / Docker) | ตั้งเป็น `true` หากต้องการรัน Auto-Migration ตอนเริ่มเซิร์ฟเวอร์ (ค่าเริ่มต้น: `false` บน Vercel เพื่อเลี่ยง Cold Start ช้า/แย่ง Pooler, `true` บน Docker/Local) |
+| `AUTO_MIGRATE_ON_BOOT` | ไม่บังคับ | Runtime (Vercel Serverless) | ปล่อยค่าเริ่มต้น (`false` บน Vercel เพื่อเลี่ยง Cold Start ช้า/แย่ง Pooler) — migration รันแบบ release step ด้วย `npm run db:migrate` เท่านั้น |
 | `TEST_DATABASE_URL` | เฉพาะ Test | Local / CI Test | ฐานข้อมูลแยกสำหรับการทดสอบ **ห้ามชี้ไปที่ Production** |
 | `JWT_SECRET` | จำเป็น | Runtime (Server) | คีย์ลับสำหรับ JWT Session และ Upload Token |
 | `ADMIN_PASSWORD` | แนะนำ (Security) | Runtime (Server) | รหัสผ่านของบัญชีผู้ดูแลระบบกลาง (`admin`) — หากไม่ตั้งค่า ระบบจะใช้ค่าเริ่มต้น `admin` |
@@ -107,7 +107,7 @@ DATABASE_URL="postgresql://user:pass@localhost:5432/db" npm run db:check
 *(หมายเหตุ: ในเครื่องที่ติดตั้ง Bun สามารถรันผ่าน `bun run` แทน `npm run` ได้)*
 
 ### 4.2 การสร้างตารางอัตโนมัติ (Auto-Migration) และรัน Migration ด้วยตนเอง
-ระบบมีกลไก **Auto-Migration อัตโนมัติตอนเริ่มเซิร์ฟเวอร์** (`instrumentation.ts` → `lib/db/auto-migrate.ts`) เมื่อเริ่ม Instance บน Docker/Local (หรือเมื่อตั้งค่า `AUTO_MIGRATE_ON_BOOT=true`; บน Vercel จะปิดไว้เป็นค่าเริ่มต้น `false` เพื่อลด Cold Start latency และไม่ให้ Serverless functions แย่ง Session Pooler พร้อมกัน):
+ระบบมีกลไก **Auto-Migration อัตโนมัติตอนเริ่มเซิร์ฟเวอร์** (`instrumentation.ts` → `lib/db/auto-migrate.ts`) เมื่อตั้งค่า `AUTO_MIGRATE_ON_BOOT=true` เท่านั้น (บน Vercel Serverless จะปิดไว้เป็นค่าเริ่มต้น `false` เพื่อลด Cold Start latency และไม่ให้ Serverless functions แย่ง Session Pooler พร้อมกัน):
 - ระบบจะรันไฟล์ SQL ทั้งหมดในโฟลเดอร์ `drizzle/` โดยใช้ `DIRECT_DATABASE_URL` (Session Pooler `:5432`) และ fallback ไป `DATABASE_URL` ให้อัตโนมัติ พร้อมเติมข้อมูลพื้นฐาน (`employment_statuses`, `employment_types`, `request_statuses`, `leave_types`, `ot_rate_settings`) และสร้างบัญชีผู้ใช้ (`users`) อัตโนมัติแบบ idempotent ให้พนักงานที่ปฏิบัติงานอยู่ซึ่งมีอีเมลถูกต้องแต่ยังไม่มีบัญชี (รหัสผ่านเริ่มต้น = รหัสพนักงาน 4 หลัก และ `must_change_password = true`)
 - หากเชื่อมต่อฐานข้อมูลไม่ได้หรือยังไม่มีตาราง ระบบจะแสดงแบนเนอร์แจ้งสาเหตุและคำแนะนำชัดเจนบนหน้าเว็บ (เช่น แจ้งเตือนกรณีใช้ `db.*.supabase.co` ซึ่งเป็น IPv6 บน Vercel)
 
@@ -153,7 +153,22 @@ ALLOW_DESTRUCTIVE_DB_SCRIPTS=1 DATABASE_URL="$DIRECT_DATABASE_URL" npm run db:se
 
 ---
 
-## 5. การ Deploy ขึ้น Vercel
+## 5. การ Deploy แบบ Serverless บน Vercel (วิธีเดียวที่รองรับ)
+
+ระบบ deploy เป็น **Vercel Serverless Functions ทั้งหมด** (ไม่มี Docker/container):
+
+| โปรเจกต์ Vercel | Root Directory | หน้าที่ |
+| :--- | :--- | :--- |
+| `hrm-system` | `/` (repo root) | Frontend Next.js + API fallback |
+| `hrm-core-api` | `services/hrm-core-api` | Core API (auth/employees/leave/OT/...) |
+| `checker-service` | `services/checker-service` | Checker sync/cache |
+| `media-storage-service` | `services/media-storage-service` | Cloudinary/Drive |
+| `document-export-service` | `services/document-export-service` | PDF/XLSX rendering |
+| `meeting-service` | `services/meeting-service` | Meeting/Feedback |
+| `line-bot-service` | `services/line-bot-service` | LINE webhook + retry worker |
+
+ทุกโปรเจกต์ตั้ง Region `sin1` และ `maxDuration: 60` ไว้ใน `vercel.json` ของตัวเอง เชื่อมกันผ่าน Cloudflare Workers Gateway (`infra/gateway`) แบบ same-origin — วันที่ deploy ให้ทำตามลำดับ: (1) รัน migration, (2) deploy services, (3) deploy gateway + ตั้ง secrets/Cron, (4) สลับ origin ทีละ service แล้ว smoke test (ดูหัวข้อ 7) ส่วน fallback คือไม่ตั้ง origin ของ service นั้น ระบบจะกลับไปใช้ handler ในตัวโปรเจกต์หลักทันที
+
 
 ### 5.1 กลไกเลี่ยงข้อจำกัด 4.5 MB ของ Vercel ที่ฝังอยู่ในระบบแล้ว
 Vercel จำกัดขนาด Request/Response Body ของ Serverless Function ไว้ที่ **4.5 MB** ซึ่งระบบจัดการไว้ครบทุกจุด:
@@ -177,24 +192,7 @@ Vercel จำกัดขนาด Request/Response Body ของ Serverless Fu
 
 ---
 
-## 6. การ Deploy ด้วย Docker Container (ทางเลือก)
-
-โปรเจกต์มีไฟล์ [Dockerfile.vercel](../Dockerfile.vercel) สำหรับรันแบบ Node Container (`node:22-bookworm-slim`, port `3000`):
-
-```bash
-docker build -f Dockerfile.vercel -t hrm-system:latest .
-docker run -d --name hrm-system -p 3000:3000 --env-file .env.production hrm-system:latest
-```
-
-> [!NOTE]
-> ข้อควรระวังสำหรับโหมด Container (รวมถึง Vercel Container Build ที่ใช้ `Dockerfile.vercel`):
-> - Environment Variables ที่ตั้งไว้ใน Vercel Dashboard จะถูกฉีดเข้าตอน **Runtime** เท่านั้น (ไม่ได้ส่งเข้าขั้นตอน `RUN npm run build` ระหว่าง Build Image) ซึ่ง `lib/db/client.ts` ออกแบบให้สร้างการเชื่อมต่อแบบ Lazy แล้วเพื่อให้ `next build` ผ่านได้โดยไม่ต้องฝัง `DATABASE_URL` ลงใน Image
-> - `Dockerfile.vercel` คัดลอก `package.json`, `node_modules`, `.next`, `public`, `drizzle`, `lib/salary-slips/assets` และ `next.config.mjs` เข้าไปใน Stage `runner` เพื่อให้ทั้ง Export PDF สลิปเงินเดือนและระบบ Auto-Migration ทำงานได้ทันทีเมื่อเริ่ม Container
-> - หากต้องการรัน `npm run db:migrate` ล่วงหน้าก่อน Deploy สามารถรันจาก CI/Local ด้วย `DIRECT_DATABASE_URL` (Session Pooler พอร์ต `5432`) ได้ตามปกติ
-
----
-
-## 7. รายการตรวจสอบหลัง Deploy (Post-Deploy Verification Checklist)
+## 6. รายการตรวจสอบหลัง Deploy (Post-Deploy Verification Checklist)
 
 อ้างอิงขั้นตอนตรวจสอบเพิ่มเติมจาก [production-verification.md](./specs/production-verification.md) และ [external-service-integrations.md](./specs/external-service-integrations.md):
 

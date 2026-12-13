@@ -32,7 +32,7 @@
 3. **Same-Origin Gateway สำหรับ Cookie & Auth:**
    - Browser เรียกทุกอย่างผ่าน Domain เดียว (`https://<domain>/*` และ `/api/*`) แล้ว Gateway ค่อย Route ไปยัง `apps/web` หรือ Microservice ที่รับผิดชอบ → ไม่ต้องปวดหัวกับ Cross-Origin Cookie / CORS และคงความปลอดภัย `HttpOnly; SameSite=Lax`
 4. **Monorepo (`pnpm` หรือ `bun` Workspaces + Turborepo):**
-   - รวม Frontend, Backend และทุก Microservice ไว้ใน Repo เดียวแต่แยกโฟลเดอร์และ `Dockerfile` ชัดเจน ทำให้แชร์ TypeScript DTO / Zod Schema / Permission Keys ได้โดยไม่ซ้ำซ้อน แต่สามารถ **Build / Test / Deploy แยกทีละ Service ได้อิสระ**
+   - รวม Frontend, Backend และทุก Microservice ไว้ใน Repo เดียวแต่แยกโฟลเดอร์และ `vercel.json` (serverless) ชัดเจน ทำให้แชร์ TypeScript DTO / Zod Schema / Permission Keys ได้โดยไม่ซ้ำซ้อน แต่สามารถ **Build / Test / Deploy แยกทีละ Service ได้อิสระ**
 
 ---
 
@@ -124,7 +124,7 @@ hrm-system/
 ├── package.json                         # Bun Workspaces root + turbo scripts
 ├── bun.lock                             # Shared lockfile
 ├── turbo.json
-├── docker-compose.yml                   # Local dev: postgres + local services
+├── (ไม่มี Docker)                        # Production เป็น Vercel Serverless 100% — local dev ใช้ Supabase/test DB ภายนอก
 ├── infra/
 │   └── gateway/
 │       ├── wrangler.toml                # Cloudflare Worker (API Gateway + Cron Triggers + KV)
@@ -244,7 +244,7 @@ hrm-system/
 | **Database Ownership** | Schema `line` (5 ตาราง): `line_bot_states`, `line_link_codes`, `line_webhook_events`, `line_integration_jobs`, `line_calendar_events` |
 | **การสื่อสารกับ `hrm-core-api`** | - **Inbound (Bot → Core):** เรียก Internal API ของ `hrm-core-api` แทนการ Import `lib/leave/commands.ts` โดยตรง:<br>  - `POST /internal/line/register` (ผูก `line_uid` กับรหัสพนักงาน)<br>  - `GET /internal/line/actor/:lineUid` (ดึง `employeeId`, `permissions`, active status)<br>  - `GET /internal/leave/types`, `GET /internal/leave/statistics/:employeeId`<br>  - `POST /internal/leave`, `POST /internal/leave/:id/decision`, `POST /internal/leave/:id/cancel`<br>- **Outbound (Core → Bot):** เมื่อมีการสร้าง/อนุมัติ/ปฏิเสธ/ยกเลิกใบลาจากเว็บ `hrm-core-api` จะส่ง Event (ผ่าน Outbox table ใน Core → `POST ${LINE_BOT_SERVICE_URL}/v1/events/leave-changed` พร้อม `Idempotency-Key`) เพื่อให้ `line-bot-service` ส่ง Flex Notification และอัปเดต Google Calendar |
 | **จุด Deploy (Free 100%)** | **Vercel Serverless Functions (ElysiaJS + Bun, Region `sin1`) + Cloudflare Workers Cron Trigger** *(ไม่วางบน Render Free เพราะ LINE Webhook มี Timeout สั้น หากเจอ Render Cold Start 50–60 วินาทีจะ Timeout ทันที)* |
-| **Background Worker** | ใช้ **Cloudflare Workers Cron Trigger** (ฟรี ไม่ผูกบัตร) ยิง `POST /api/internal/integrations/retry` พร้อม `Authorization: Bearer <LINE_INTEGRATION_SECRET>` ทุก **5 นาที** (แทน Paid Cron/Worker; ส่วนโหมด Local Docker ยังมี Interval Loop ได้) |
+| **Background Worker** | ใช้ **Cloudflare Workers Cron Trigger** (ฟรี ไม่ผูกบัตร) ยิง `POST /api/internal/integrations/retry` พร้อม `Authorization: Bearer <LINE_INTEGRATION_SECRET>` ทุก **5 นาที** (แทน Paid Cron/Worker; ส่วน serverless จะพึ่ง Cron เป็นหลัก) |
 | **Environment Variables** | `LINE_DATABASE_URL`, `LINE_BOT_ENABLED`, `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN`, `LINE_INTEGRATION_SECRET`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY`, `GOOGLE_CALENDAR_ID`, `HRM_CORE_API_URL`, `INTERNAL_SERVICE_SECRET` |
 | **หมายเหตุ Companion เดิม** | `line-work-tracking` (บอทส่งงานตรวจบ้าน/OT) แยกอยู่แล้วตาม `docs/DEPLOYMENT.md` — คงการแยก LINE OA ไว้เหมือนเดิม และในอนาคตสามารถนำมาอยู่ใน `services/line-work-tracking-service` เพื่อบริหารใต้ Monorepo เดียวกันได้ |
 
@@ -296,7 +296,7 @@ hrm-system/
 | `/api/line/webhook` | `line-bot-service:4005` | ห้ามแก้ Raw Body (ต้องตรวจ `x-line-signature`) |
 | `/api/internal/integrations/retry` | `line-bot-service:4005` | ตรวจ `LINE_INTEGRATION_SECRET` |
 | `/api/*` (อื่นๆ ทั้งหมด) | `hrm-core-api:4000` | Body limit 55 MB สำหรับ upload/migration |
-| `/v1/*`, `/internal/*` | **BLOCK (404/403)** | เข้าถึงได้เฉพาะ Docker/Private Network เท่านั้น |
+| `/v1/*`, `/internal/*` | **BLOCK (404/403)** | เข้าถึงได้เฉพาะ internal bearer เท่านั้น (Service-to-Service) |
 | `/*` (ทุกหน้าเว็บ & `_next/*`) | `apps/web:3000` | Frontend Next.js |
 
 ### 6.3 Database Strategy (แบบ 2 ระยะเพื่อลดความเสี่ยง)

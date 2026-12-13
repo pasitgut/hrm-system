@@ -12,10 +12,10 @@
 
 ## ทบทวน working tree
 
-จากการตรวจพบไฟล์เปลี่ยนแปลงที่ยังไม่ commit: `docker-compose.yml`, `next-env.d.ts`, `next.config.mjs`, `Dockerfile.vercel` และ `.dockerignore`.
+อัปเดต 2026-12-13: ไฟล์ Docker (`Dockerfile.vercel`, `.dockerignore`, `docker-compose.yml`) ถูกลบออกจาก repo แล้ว — production เป็น serverless บน Vercel ทั้งหมด (ดู `docs/specs/vercel-deployment.md`) ไฟล์ที่ยังต้องตรวจก่อน release: `next-env.d.ts`, `next.config.mjs`.
 
 - Review diff ของทุกไฟล์ก่อน release; ห้าม reset หรือทิ้งการเปลี่ยนแปลงของผู้ใช้โดยไม่ตรวจ.
-- ตรวจ `docker-compose.yml` ว่า external volume มีจริง, พอร์ต bind ตามต้องการ และค่าพัฒนาจะไม่ถูกใช้เป็น production secret.
+- ยืนยันว่าไม่มี Docker/container เหลือใน production path และค่า dev ใน `.env.example` ไม่ถูกใช้เป็น production secret.
 - `next-env.d.ts` เป็นไฟล์ generated; ยืนยันว่ารูปแบบมาจาก Next.js version ที่ติดตั้ง ไม่แก้ด้วยมือเพื่อปิด type errors.
 - ตรวจ next config dev origins ว่าตั้งใจและจำกัดเฉพาะ host ที่ต้องใช้.
 

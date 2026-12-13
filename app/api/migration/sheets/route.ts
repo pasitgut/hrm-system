@@ -38,7 +38,7 @@ export const POST = withApiAuth(async (request: NextRequest) => {
 
   const contentLength = Number(request.headers.get("content-length") ?? 0);
   if (Number.isFinite(contentLength) && contentLength > MAX_MIGRATION_FILE_BYTES) {
-    return jsonError(413, "ไฟล์ต้องมีขนาดไม่เกิน 25 MB");
+    return jsonError(413, "ไฟล์ต้องมีขนาดไม่เกิน 4 MB กรุณาแบ่งไฟล์หรือส่งออกข้อมูลเป็นไฟล์ย่อย (ข้อจำกัดแพลตฟอร์มเซิร์ฟเวอร์)");
   }
 
   let form: FormData;
@@ -59,7 +59,7 @@ export const POST = withApiAuth(async (request: NextRequest) => {
     return jsonError(400, "ไฟล์ว่างเปล่า กรุณาเลือกไฟล์ใหม่");
   }
   if (file.size > MAX_MIGRATION_FILE_BYTES) {
-    return jsonError(413, "ไฟล์ต้องมีขนาดไม่เกิน 25 MB");
+    return jsonError(413, "ไฟล์ต้องมีขนาดไม่เกิน 4 MB กรุณาแบ่งไฟล์หรือส่งออกข้อมูลเป็นไฟล์ย่อย (ข้อจำกัดแพลตฟอร์มเซิร์ฟเวอร์)");
   }
 
   const mode = form.get("mode") === "import" ? "import" : "preview";

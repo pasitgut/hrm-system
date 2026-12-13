@@ -134,3 +134,13 @@ Supabase (1 โปรเจกต์ฟรี, logical separation) ◄── ท
 - Cold start ทุก service แยกกัน — ผู้ใช้ internal รับได้, checker มี single-flight login กันยิงซ้ำ
 - โค้ดซ้ำช่วง strangler — มีวันลบ fallback หลัง cutover เสถียร (จดเป็นงานต่อเนื่อง ไม่ใช่ blocker)
 - ไม่มี rate-limit ในโค้ด — ชดเชยด้วย Cloudflare rate-limit rule (ข้อ 3.2) ภายใน 5 นาทีที่ตั้งค่า Gateway
+
+---
+
+## Addendum (2026-12-13, หลัง audit): เปลี่ยนเป็น Serverless-Only ตามคำสั่งทีม
+
+- ลบ Docker ออกจาก production ทั้งหมด: `Dockerfile.vercel`, `.dockerignore`, `docker-compose.yml`, `docker/init-multiple-dbs.sh` (frontend กลับไปเป็น Next.js native บน Vercel ตามเดิม) — สาเหตุที่แก้: container เดิมปลุกช้า/cold start เปิดหน้าเว็บช้า
+- ทุก service ตั้ง `functions.maxDuration: 60` ใน `vercel.json` ของตัวเอง (Hobby ปัจจุบันรองรับสูงสุด 300s อยู่แล้ว)
+- ปิดช่อง body-size 4.5 MB ที่ audit ข้อ 5.2 ชี้ไว้: สลิปเงินเดือนจำกัดเซิร์ฟเวอร์ 4 MB/ครั้ง (UI แบ่ง batch 3.5 MB อยู่แล้ว), นำเข้า Sheets จำกัด 4 MB พร้อมข้อความชี้แจง, รูป feedback บีบอัดฝั่ง client เหลือไฟล์ละ ≤800 KB ก่อนอัปโหลด
+- ตัด `playwright-core` ที่ค้างใน `serverExternalPackages`
+- Local dev/test DB: ใช้ Supabase test project แยกต่างหาก (project ที่ 2 ของฟรีโควตา) ตั้ง `TEST_DATABASE_URL` — ไม่ใช้ Docker ในเครื่องแล้ว; DB integration tests ยังต้องรันบนเครื่องที่มี test DB จริงก่อน cutover (ข้อ 7.3 เดิมยังอยู่)

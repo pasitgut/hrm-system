@@ -2,10 +2,12 @@ import { withCumulative, type ExportSlip, type ImportRow, type SlipData } from "
 import { parseWorkbook } from "./parser";
 
 export const MAX_UPLOAD_FILES = 12;
-export const MAX_FILE_BYTES = 10 * 1024 * 1024;
-export const MAX_TOTAL_BYTES = 25 * 1024 * 1024;
-export const VERCEL_SAFE_UPLOAD_BYTES = 3.5 * 1024 * 1024;
+// Serverless (Vercel) request-body limit is 4.5 MB platform-wide; UI batches
+// uploads at 3.5 MB and serverSide validation aligns to the same ceiling.
 export const MAX_SINGLE_WORKBOOK_BYTES = 4 * 1024 * 1024;
+export const MAX_FILE_BYTES = MAX_SINGLE_WORKBOOK_BYTES;
+export const MAX_TOTAL_BYTES = MAX_SINGLE_WORKBOOK_BYTES;
+export const VERCEL_SAFE_UPLOAD_BYTES = 3.5 * 1024 * 1024;
 
 export class SlipError extends Error {
   constructor(message: string, public status = 400) {
@@ -45,7 +47,7 @@ export async function parseSalaryWorkbookBatch(files: UploadedWorkbook[]): Promi
   for (const [index, file] of files.entries()) {
     totalBytes += file.buffer.byteLength;
     if (!/\.xlsx$/i.test(file.name) || file.buffer.byteLength > MAX_FILE_BYTES || totalBytes > MAX_TOTAL_BYTES) {
-      throw new SlipError("รองรับไฟล์ .xlsx ไม่เกิน 10 MB ต่อไฟล์ และรวมไม่เกิน 25 MB", 413);
+      throw new SlipError("รองรับไฟล์ .xlsx ไม่เกิน 4 MB ต่อไฟล์ และรวมไม่เกิน 4 MB ต่อครั้ง กรุณาแบ่งไฟล์รายเดือน (ข้อจำกัดแพลตฟอร์มเซิร์ฟเวอร์)", 413);
     }
     try {
       rows.push(...await parseWorkbook(file.buffer, file.name, index));

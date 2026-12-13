@@ -79,4 +79,6 @@ export function parseMigrationSections(rawValues: readonly unknown[]): {
   };
 }
 
-export const MAX_MIGRATION_FILE_BYTES = 25 * 1024 * 1024;
+// Serverless (Vercel) request-body limit is 4.5 MB platform-wide;
+// keep the accepted migration workbook safely under it.
+export const MAX_MIGRATION_FILE_BYTES = 4 * 1024 * 1024;
