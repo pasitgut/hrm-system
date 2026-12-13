@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db/client";
 import { workTrackingRecords } from "@/lib/db/schema";
 import { requireApiAnyPermission, requireApiPermission, withApiAuth } from "@/lib/auth/dal";
-import { getCheckerData, isCheckerConfigured } from "@/lib/work-tracking/checker";
+import { getCheckerData, isCheckerConfigured, isCheckerServiceEnabled } from "@/lib/work-tracking/checker";
 import { formatTrackingDate, groupCheckerWorkTrackingRecords, jsonError, mergeWorkTrackingRecord, parseTrackingDate, toWorkTrackingApiRecord } from "@/app/api/work/_shared";
 
 const VIEW_PERMISSIONS = ["work.view", "work.status.update", "work.create"] as const;
@@ -34,7 +34,8 @@ export const GET = withApiAuth(async (request: NextRequest) => {
   }
 
   try {
-    const checkerRows = await getCheckerData(formatTrackingDate(start), formatTrackingDate(end));
+    const requestId = request.headers.get("x-request-id") ?? undefined;
+    const checkerRows = await getCheckerData(formatTrackingDate(start), formatTrackingDate(end), requestId);
     const checkerItems = groupCheckerWorkTrackingRecords(checkerRows);
     const itemKey = (item: { houseNo: string; round: string; date: string }) =>
       `${item.houseNo}::${item.round}::${parseTrackingDate(item.date) ?? item.date}`;
@@ -49,6 +50,14 @@ export const GET = withApiAuth(async (request: NextRequest) => {
   } catch (error) {
     const message = error instanceof Error ? error.message : "API Checker request failed";
     console.error("Work tracking API Checker request failed", message);
+    if (isCheckerServiceEnabled()) {
+      return NextResponse.json({
+        success: true,
+        data: localItems,
+        checkerConfigured: true,
+        warning: `ไม่สามารถเชื่อมต่อบริการ API Checker ได้ชั่วคราว จึงแสดงเฉพาะข้อมูลในฐานข้อมูล HRM (${message})`,
+      });
+    }
     return jsonError(message.includes("CHECKER_API_") ? 503 : 502, message);
   }
 });

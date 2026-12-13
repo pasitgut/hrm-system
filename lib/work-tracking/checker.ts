@@ -1,4 +1,5 @@
 import "server-only";
+import { createCheckerServiceClient } from "@hrm/service-clients";
 
 const BASE_URL = "https://checker.thomeinspector.com";
 const CACHE_TTL_MS = 120_000;
@@ -27,7 +28,12 @@ interface CheckerCacheEntry {
 const checkerCache = new Map<string, CheckerCacheEntry>();
 let ciSession: string | null = null;
 
+export function isCheckerServiceEnabled(): boolean {
+  return Boolean(process.env.CHECKER_SERVICE_URL?.trim());
+}
+
 export function isCheckerConfigured(): boolean {
+  if (isCheckerServiceEnabled()) return true;
   return Boolean(process.env.CHECKER_API_EMAIL?.trim() && process.env.CHECKER_API_PASSWORD);
 }
 
@@ -186,7 +192,17 @@ async function getAllData(
   return allData.filter((row) => row.request_status === "1" || row.request_status === "2");
 }
 
-export async function getCheckerData(startDate: string, endDate: string): Promise<CheckerRow[]> {
+export async function getCheckerData(startDate: string, endDate: string, requestId?: string): Promise<CheckerRow[]> {
+  const serviceUrl = process.env.CHECKER_SERVICE_URL?.trim();
+  if (serviceUrl) {
+    const client = createCheckerServiceClient({
+      baseUrl: serviceUrl,
+      internalSecret: process.env.INTERNAL_SERVICE_SECRET?.trim(),
+    });
+    const result = await client.getInspections({ start: startDate, end: endDate, grouped: false }, requestId);
+    return result.rows;
+  }
+
   requireCheckerCredentials();
   const key = `${startDate}::${endDate}`;
   const cached = checkerCache.get(key);

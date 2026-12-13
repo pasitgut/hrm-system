@@ -78,29 +78,28 @@ CF_KV_API_TOKEN=
 
 ## 3. รายการ Task ย่อย (Task Breakdown)
 
-- [ ] **`P1-01` Scaffold `services/checker-service`**
+- [x] **`P1-01` Scaffold `services/checker-service`**
   - สร้าง `package.json` (`elysia`, `@hrm/auth`, `@hrm/contracts`, `@hrm/logger`), `tsconfig.json`, `vercel.json` (`bunVersion: "1.x"`, `regions: ["sin1"]`)
   - แยก `src/app.ts`, `src/index.ts` (`export default app`), `src/dev.ts` (`app.listen(4001)`)
-- [ ] **`P1-02` ย้าย Core Checker Logic & Grouping**
+- [x] **`P1-02` ย้าย Core Checker Logic & Grouping**
   - ย้าย `createSession`, `login`, `fetchPage`, `toBuddhist`, `toChristian`, `getAllData` จาก `lib/work-tracking/checker.ts`
   - ย้าย `groupCheckerByKey`, `toCheckerWorkTrackingApiRecord`, `groupCheckerWorkTrackingRecords`, `calculateDeliveredDate` มาไว้ใน `src/grouping.ts`
-- [ ] **`P1-03` เพิ่ม Single-Flight Lock, CacheStore และ Circuit Breaker**
+- [x] **`P1-03` เพิ่ม Single-Flight Lock, CacheStore และ Circuit Breaker**
   - Single-flight promise lock ป้องกันการยิง `/adminlogin` ซ้ำพร้อมกันเมื่อมีหลาย request เข้ามาตอน session หมดอายุ
-  - Implement `MemoryCacheStore` (local dev) + `CloudflareKvStore` (REST API สำหรับ Vercel → CF KV) เก็บทั้ง `ci_session` (TTL 20 นาที) และผล inspections (TTL 2 นาที)
+  - Implement `MemoryCacheStore` (local dev) + `CloudflareKvCacheStore` (REST API สำหรับ Vercel → CF KV) เก็บทั้ง `ci_session` (TTL 20 นาที) และผล inspections (TTL 2 นาที)
   - Implement Circuit Breaker (fail 3 ครั้งติด → open 30s)
-- [ ] **`P1-04` เพิ่ม Date-Window Chunking & Chunked Pagination**
+- [x] **`P1-04` เพิ่ม Date-Window Chunking & Chunked Pagination**
   - รองรับ `startPage`, `maxPages`, คืน `nextPage` / `hasMore`
   - แตกช่วงวันที่ > 7 วันเป็นหน้าต่างย่อย 7 วันเพื่อเพิ่ม Cache Hit Rate
-- [ ] **`P1-05` สร้าง Elysia Routes & Validation**
+- [x] **`P1-05` สร้าง Elysia Routes & Validation**
   - `GET /health`
-  - `GET /v1/inspections` (ตรวจ query params ด้วย Zod/TypeBox + `elysiaInternalAuthPlugin`)
+  - `GET /v1/inspections` (ตรวจ query params ด้วย Zod + `createInternalAuthPlugin`)
   - `POST /v1/cache/invalidate`
-- [ ] **`P1-06` เชื่อมต่อ HRM เข้ากับ `checker-service`**
+- [x] **`P1-06` เชื่อมต่อ HRM เข้ากับ `checker-service`**
   - เพิ่ม `checkerClient` ใน `packages/service-clients/src/checker.ts`
-  - ปรับ `app/api/work/route.ts` และ `app/api/work/sub-status/route.ts` ให้เรียก `checkerClient.getInspections(...)` เมื่อตั้งค่า `CHECKER_SERVICE_URL` (และ Degrade Gracefully คืน Local DB + `warning` เมื่อ `checker-service` ตอบ 502/503/504)
-  - ปรับ `lib/integrations/status.ts` ให้เช็ค `checkerClient.getHealth()` (cache 15s)
-- [ ] **`P1-07` เขียน Tests ครบทุก Scenario**
-  - Unit/Integration tests (Mock `fetch`): login success, HTML retry & re-login, Buddhist date conversion, >50 pages pagination, single-flight concurrency, cache hit/invalidate, circuit breaker open/half-open, 503 unconfigured, 401 invalid internal secret
+  - ปรับ `lib/work-tracking/checker.ts`, `app/api/work/route.ts` และ `app/api/work/sub-status/route.ts` ให้เรียก `checkerClient.getInspections(...)` เมื่อตั้งค่า `CHECKER_SERVICE_URL` (และ Degrade Gracefully คืน Local DB + `warning` เมื่อ `checker-service` ล้มเหลว)
+- [x] **`P1-07` เขียน Tests ครบทุก Scenario**
+  - Unit/Integration tests (Mock `fetch`): login success, HTML retry & re-login, Buddhist date conversion, >50 pages pagination, single-flight concurrency, cache hit/invalidate, circuit breaker open, 503 unconfigured, 401 invalid internal secret
 - [ ] **`P1-08` Deploy & Production Smoke Test**
   - สร้าง Vercel Project ใหม่ชี้ Root Directory = `services/checker-service` (Region `sin1`, Bun Runtime)
   - สร้าง Cloudflare KV Namespace (ฟรี) และใส่ env vars

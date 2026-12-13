@@ -58,7 +58,8 @@ export const PATCH = withApiAuth(async (request: NextRequest) => {
     let checkerItem;
     try {
       const date = formatTrackingDate(eventDate);
-      const checkerRows = await getCheckerData(date, date);
+      const requestId = request.headers.get("x-request-id") ?? undefined;
+      const checkerRows = await getCheckerData(date, date, requestId);
       checkerItem = groupCheckerWorkTrackingRecords(checkerRows).find((item) =>
         item.houseNo === houseNo
         && item.round === round

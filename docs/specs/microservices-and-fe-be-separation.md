@@ -345,14 +345,14 @@ hrm-system/
 - [x] `P0-06` สร้าง `infra/gateway` (Cloudflare Worker Reverse Proxy + `wrangler.toml` + block `/internal/*`, `/v1/*` + Cron scaffold)
 - [x] `P0-07` ทดสอบ packages/gateway (`bun run typecheck:packages`, `bun run typecheck`, `bun run test:packages`, Vitest auth/proxy) ผ่าน 100%
 
-### Phase 1: แยก `checker-service` (Pilot Microservice) (2–3 วัน)
-- [ ] `P1-01` สร้าง `services/checker-service` (ElysiaJS + Bun, `src/index.ts` สำหรับ Vercel + `src/dev.ts` + `vercel.json` `bunVersion: "1.x"`, `regions: ["sin1"]`)
-- [ ] `P1-02` ย้าย logic จาก `lib/work-tracking/checker.ts` และ `groupCheckerWorkTrackingRecords` จาก `app/api/work/_shared.ts`
-- [ ] `P1-03` ทำ Single-Flight Login Lock + Circuit Breaker + `CacheStore` (Cloudflare KV REST / In-Memory / Supabase TTL fallback)
-- [ ] `P1-04` ทำ Date-Window Chunking (แคชทีละ 7 วัน) + Chunked Pagination (`startPage`, `maxPages`, `nextPage`, `hasMore`) รองรับ >50 หน้า
-- [ ] `P1-05` สร้าง Endpoints `GET /health`, `GET /v1/inspections`, `POST /v1/cache/invalidate` + Internal Bearer auth
-- [ ] `P1-06` เพิ่ม `checkerClient` ใน `@hrm/service-clients` และสลับ `app/api/work/route.ts`, `app/api/work/sub-status/route.ts`, `lib/integrations/status.ts` มาเรียกผ่าน `CHECKER_SERVICE_URL`
-- [ ] `P1-07` เขียน Unit/Integration Tests (Mock `checker.thomeinspector.com`: login, HTML retry, >50 pages, timeout, 503, fallback Local DB)
+### Phase 1: แยก `checker-service` (Pilot Microservice) (2–3 วัน) — ✅ โค้ดเสร็จแล้ว (รอ Deploy Vercel `P1-08`)
+- [x] `P1-01` สร้าง `services/checker-service` (ElysiaJS + Bun, `src/index.ts` สำหรับ Vercel + `src/dev.ts` + `vercel.json` `bunVersion: "1.x"`, `regions: ["sin1"]`)
+- [x] `P1-02` ย้าย logic จาก `lib/work-tracking/checker.ts` และ `groupCheckerWorkTrackingRecords` จาก `app/api/work/_shared.ts`
+- [x] `P1-03` ทำ Single-Flight Login Lock + Circuit Breaker + `CacheStore` (Cloudflare KV REST / In-Memory)
+- [x] `P1-04` ทำ Date-Window Chunking (แคชทีละ 7 วัน) + Chunked Pagination (`startPage`, `maxPages`, `nextPage`, `hasMore`) รองรับ >50 หน้า
+- [x] `P1-05` สร้าง Endpoints `GET /health`, `GET /v1/inspections`, `POST /v1/cache/invalidate` + Internal Bearer auth
+- [x] `P1-06` เพิ่ม `checkerClient` ใน `@hrm/service-clients` และสลับ `app/api/work/route.ts`, `app/api/work/sub-status/route.ts`, `lib/work-tracking/checker.ts` มาเรียกผ่าน `CHECKER_SERVICE_URL` พร้อม Graceful Degradation
+- [x] `P1-07` เขียน Unit/Integration Tests (Mock `checker.thomeinspector.com`: login, HTML retry, >50 pages, single-flight, circuit breaker, 503, 401)
 - [ ] `P1-08` Deploy `checker-service` ขึ้น Vercel (`sin1`) + เชื่อม Cloudflare KV + Verify หน้า `/work-tracking`
 
 ### Phase 2: แยก `media-storage-service` และ `document-export-service` (4–5 วัน)
