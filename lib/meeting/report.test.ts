@@ -1,7 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { launchChromium } from "@/lib/meeting/chromium";
 import { reportHtml } from "@/lib/meeting/report";
 import type { MeetingData } from "@/lib/meeting/types";
 
@@ -81,38 +80,17 @@ describe("lib/meeting/report", () => {
     expect(attendance).not.toMatch(/ลงชื่อเข้าร่วม|\d{1,2}:\d{2}|น\./);
   });
 
-  it("PDF document renders its embedded logo without network access", async () => {
+  // Phase 4: PDF is rendered by document-export-service (pdfmake), not
+  // Chromium. The HTML contract that mattered — font and logo embedded as
+  // data URIs with no external/network references — is asserted directly;
+  // PDF byte output is covered by document-export-service tests.
+  it("embeds font and logo as data URIs without external references", async () => {
     const html = await reportHtml(sampleMeeting, false);
-    const originalTmpDir = process.env.TMPDIR;
-    if (originalTmpDir && originalTmpDir.length > 50) {
-      process.env.TMPDIR = "/tmp";
-    }
-    let browser: Awaited<ReturnType<typeof launchChromium>> | undefined;
 
-    try {
-      browser = await launchChromium();
-      const page = await browser.newPage();
-      await page.route("**/*", (route) =>
-        route.request().url().startsWith("data:")
-          ? route.continue()
-          : route.abort(),
-      );
-      await page.setContent(html);
-      const logo = page.locator("img.logo");
-      await logo.evaluate((image) => (image as HTMLImageElement).decode());
-      expect(
-        await logo.evaluate((image) => (image as HTMLImageElement).naturalWidth),
-      ).toBe(1280);
-
-      const pdf = await page.pdf({ format: "A4", printBackground: true });
-      expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
-    } finally {
-      await browser?.close();
-      if (originalTmpDir === undefined) {
-        delete process.env.TMPDIR;
-      } else {
-        process.env.TMPDIR = originalTmpDir;
-      }
-    }
-  }, 30_000);
+    expect(html).toContain("@font-face{font-family:Prompt;src:url(data:font/ttf;base64,");
+    expect(html).toContain('src="data:image/jpeg;base64,');
+    expect(html).not.toMatch(/src="https?:\/\//);
+    expect(html).not.toMatch(/url\(https?:\/\//);
+    expect(html).not.toMatch(/<link\s/);
+  });
 });

@@ -259,29 +259,29 @@ describe("GET /api/meeting/export/[id]", () => {
     expect(html).not.toContain("<img src=x onerror=alert(1)>");
   });
 
-  it("exports a PDF buffer via launchChromium()", async () => {
+  // Phase 4: PDF is rendered by document-export-service (pdfmake), never by
+  // a local Chromium. Without EXPORT_SERVICE_URL the handler must fail
+  // loudly (502) instead of booting a browser; rendering itself is covered
+  // by document-export-service tests.
+  it("fails PDF export with 502 when document-export-service is not configured", async () => {
     const { meetingId, hrToken } = await seedMeetingForExport();
-    const originalTmpDir = process.env.TMPDIR;
-    if (originalTmpDir && originalTmpDir.length > 50) {
-      process.env.TMPDIR = "/tmp";
-    }
-
+    const originalExportUrl = process.env.EXPORT_SERVICE_URL;
+    delete process.env.EXPORT_SERVICE_URL;
     try {
       const res = await GET(
         exportRequest(meetingId, { token: hrToken, query: "format=pdf" }),
         exportCtx(meetingId),
       );
-      expect(res.status).toBe(200);
-      expect(res.headers.get("content-type")).toBe("application/pdf");
-
-      const bytes = Buffer.from(await res.arrayBuffer());
-      expect(bytes.subarray(0, 4).toString()).toBe("%PDF");
+      expect(res.status).toBe(502);
+      expect(((await res.json()) as { error: string }).error).toContain(
+        "document-export-service",
+      );
     } finally {
-      if (originalTmpDir === undefined) {
-        delete process.env.TMPDIR;
+      if (originalExportUrl === undefined) {
+        delete process.env.EXPORT_SERVICE_URL;
       } else {
-        process.env.TMPDIR = originalTmpDir;
+        process.env.EXPORT_SERVICE_URL = originalExportUrl;
       }
     }
-  }, 30_000);
+  });
 });

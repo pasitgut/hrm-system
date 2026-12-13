@@ -378,13 +378,13 @@ hrm-system/
 - [ ] `P3-09` ลบ `app/api/**`, `drizzle-orm`, `postgres`, `bcryptjs` ออกจาก `apps/web/package.json` — ทำพร้อม `P3-07` ตอนขึ้นโปรเจกต์ `apps/web` แยก; ตรวจแล้ว `next build` ผ่านโดยไม่ตั้ง `DATABASE_URL`
 - [ ] `P3-10` สลับ Gateway `/api/*` → `hrm-core-api`, รัน Test Suite + UI Smoke Test ครบ 3 บทบาท (`employee`, `hr`, `executive`) + Deploy
 
-### Phase 4: แยก `meeting-service` (Zero Playwright Chromium) (3–4 วัน)
-- [ ] `P4-01` สร้าง `services/meeting-service` (ElysiaJS + Bun + `vercel.json` `sin1`)
-- [ ] `P4-02` ย้าย `app/api/meeting/**` และ `lib/meeting/**` (ยกเว้น `chromium.ts`) เข้า `services/meeting-service`
-- [ ] `P4-03` ปรับ `GET /api/meeting/export/:id`: `?format=pdf` และ `?format=xlsx` เรียก `document-export-service` (`POST /v1/render/meeting-report`); คง `?format=html` (`window.print()`)
-- [ ] `P4-04` เปลี่ยน `feedback-image-storage.ts` จาก Local Disk (`uploads/feedback`) เป็นอัปโหลดผ่าน `media-storage-service` (Cloudinary `hrm/feedback`) + เขียนสคริปต์ Migrate รูปเก่า
-- [ ] `P4-05` แทน SQL Join เข้าตาราง `employees`/`users` ด้วย `coreClient.getEmployeeDirectory()` (cache 60s) และ `coreClient.introspectAuth()`
-- [ ] `P4-06` ลบ `playwright-core` และ `lib/meeting/chromium.ts` ออกจากทั้ง Repository + แยก DB role/schema ownership ของ 9 ตาราง Meeting/Feedback
+### Phase 4: แยก `meeting-service` (Zero Playwright Chromium) (3–4 วัน) — ✅ โค้ดเสร็จแล้ว (รอ Deploy Vercel `P4-07`)
+- [x] `P4-01` สร้าง `services/meeting-service` (ElysiaJS + Bun + `vercel.json` `sin1`, port 4004)
+- [x] `P4-02` ย้าย `app/api/meeting/**` และ `lib/meeting/**` (ยกเว้น `chromium.ts`) เข้า `services/meeting-service` — domain คัดลอกเข้า `src/meeting/`, handlers mount ผ่าน Elysia adapter (`src/adapter.ts`) คง path/mutationGuard/response format เดิม; monolith คง handler เดิมไว้เป็น rollback (สลับ Gateway กลับได้ทันที)
+- [x] `P4-03` ปรับ `GET /api/meeting/export/:id`: `?format=pdf` และ `?format=xlsx` เรียก `document-export-service` (`POST /v1/render/meeting-report`); คง `?format=html` (`window.print()`) — ทั้งใน service และ monolith, ไม่มี Chromium fallback แล้ว (ไม่ตั้ง `EXPORT_SERVICE_URL` = 502 ชัดเจน)
+- [x] `P4-04` เปลี่ยน `feedback-image-storage.ts` จาก Local Disk (`uploads/feedback`) เป็นอัปโหลดผ่าน `media-storage-service` (Cloudinary `hrm/feedback`, เก็บ URL ใน `storage_path`, endpoint อ่านรูป redirect ไป Cloudinary) + เขียนสคริปต์ Migrate รูปเก่า `scripts/migrate-feedback-images-cloudinary.ts`
+- [x] `P4-05` แทน SQL Join เข้าตาราง `employees`/`users` ด้วย `coreClient.getEmployeeDirectory()` (cache 60s) และ `coreClient.introspectAuth()` ใน `@hrm/service-clients` (`src/core.ts`) — ไม่ตั้ง `HRM_CORE_API_URL` = fallback SQL เดิมบน DB เดียวกัน
+- [x] `P4-06` ลบ `playwright-core` และ `lib/meeting/chromium.ts` ออกจากทั้ง Repository (ตรวจแล้ว 0 ครั้งใน `package.json`/`bun.lock`/ซอร์ส) + ย้าย migration 0036 (9 ตาราง) ให้ `services/meeting-service/drizzle/` เป็นเจ้าของ, เพิ่ม `MEETING_DATABASE_URL` env สำหรับแยก DB ในอนาคต
 - [ ] `P4-07` สลับ Gateway `/api/meeting/*` → `meeting-service` + ทดสอบ End-to-End (`/meetings`, `/join/[token]`, `/feedback`, `/internal-errors`, Export PDF/XLSX/HTML) + Deploy
 
 ### Phase 5: แยก `line-bot-service` (4–5 วัน)

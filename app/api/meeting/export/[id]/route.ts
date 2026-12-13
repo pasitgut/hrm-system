@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { createDocumentExportClient } from "@hrm/service-clients";
 import ExcelJS from "exceljs";
 import { z } from "zod";
-import { launchChromium } from "@/lib/meeting/chromium";
 import {
   dateLabel,
   evaluationScore,
@@ -183,36 +182,13 @@ export async function GET(
         },
       });
     if (format !== "pdf") throw new ApiError(400, "รูปแบบไฟล์ไม่ถูกต้อง");
-    const browser = await launchChromium();
-    try {
-      const page = await browser.newPage();
-      await page.route("**/*", (route) =>
-        route.request().url().startsWith("data:")
-          ? route.continue()
-          : route.abort(),
-      );
-      await page.setContent(html);
-      await page.evaluate(async () => {
-        await document.fonts.ready;
-        await Promise.all(
-          Array.from(document.images, (image) => image.decode()),
-        );
-      });
-      const pdf = await page.pdf({
-        format: "A4",
-        printBackground: true,
-        margin: { top: "15mm", bottom: "15mm", left: "14mm", right: "14mm" },
-      });
-      return new NextResponse(new Uint8Array(pdf), {
-        headers: {
-          "Content-Type": "application/pdf",
-          "Content-Disposition": `attachment; filename="${name}.pdf"`,
-          "Cache-Control": "no-store",
-        },
-      });
-    } finally {
-      await browser.close();
-    }
+    // Phase 4: PDF rendering is delegated to document-export-service above
+    // (Zero Chromium). Without EXPORT_SERVICE_URL there is no local PDF
+    // fallback anymore — fail loudly instead of booting a browser.
+    throw new ApiError(
+      502,
+      "ยังไม่ได้ตั้งค่า document-export-service สำหรับสร้าง PDF รายงานการประชุม",
+    );
   } catch (e) {
     return failed(e);
   }

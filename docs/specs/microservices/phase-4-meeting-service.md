@@ -5,6 +5,9 @@
 > **ระยะเวลาประมาณ:** 3–4 วัน  
 > **Deploy Target:** **Vercel Serverless Functions (Region `sin1`)** + **Supabase Free** (Schema `meeting`) + **Cloudinary** (รูป Feedback)
 
+
+> **สถานะการลงมือ (2026-12-13):** โค้ด `P4-01`–`P4-06` เสร็จแล้วตามแพทเทิร์น Phase 1–3 (service ใหม่ + env-gated delegation + fallback ใน monolith สำหรับ rollback): `services/meeting-service` ทำงานบน Vercel Bun (`sin1`, port 4004) โดยไม่มี Chromium เลย — Export PDF/XLSX ผ่าน `document-export-service`, รูป Feedback ใหม่ขึ้น Cloudinary ผ่าน `media-storage-service`, directory/auth introspect ผ่าน `coreClient` ของ `@hrm/service-clients` (cache 60s), `playwright-core` ถูกลบออกจากทั้ง repo พร้อม `lib/meeting/chromium.ts` และ migration 0036 ย้ายให้ service เป็นเจ้าของ เหลือ **`P4-07` Deploy + สลับ Gateway** (Gateway route `/api/meeting/*` → `MEETING_ORIGIN` พร้อมแล้ว) — `bun run test:packages` 50 tests ผ่าน, `next build` ผ่านโดยไม่มี `DATABASE_URL`
+
 ---
 
 ## 1. เป้าหมาย & ขอบเขต (Scope)
@@ -55,21 +58,21 @@ INTERNAL_SERVICE_SECRET=
 
 ## 3. รายการ Task ย่อย (Task Breakdown)
 
-- [ ] **`P4-01` Scaffold `services/meeting-service`**
+- [x] **`P4-01` Scaffold `services/meeting-service`**
   - สร้าง ElysiaJS + Bun project + `vercel.json` (`bunVersion: "1.x"`, `regions: ["sin1"]`)
-- [ ] **`P4-02` ย้าย Meeting & Feedback API Routes**
+- [x] **`P4-02` ย้าย Meeting & Feedback API Routes**
   - แปลง `app/api/meeting/app/[[...path]]/route.ts`, `app/api/meeting/join/[token]/route.ts`, `app/api/meeting/export/[id]/route.ts` เป็น ElysiaJS route modules (`meetings`, `participants`, `topics`, `suggestions`, `evaluations`, `join`, `feedback`, `export`)
   - คง `mutationGuard` (Origin + Content-Type check) และ Response format เดิม 100%
-- [ ] **`P4-03` ปรับ Export Endpoint ให้ใช้ `document-export-service` แทน Chromium**
+- [x] **`P4-03` ปรับ Export Endpoint ให้ใช้ `document-export-service` แทน Chromium**
   - `?format=pdf` และ `?format=xlsx` เรียก `exportClient.renderMeetingReport(...)`
   - `?format=html` คง `reportHtml()` เดิม
-- [ ] **`P4-04` ย้าย Feedback Image Storage → Cloudinary**
+- [x] **`P4-04` ย้าย Feedback Image Storage → Cloudinary**
   - ปรับ `feedback-image-storage.ts` ให้อัปโหลด/ลบผ่าน `storageClient` (scope `"feedback"`)
   - เขียนสคริปต์ One-off ย้ายรูปเดิมใน `uploads/feedback/` ขึ้น Cloudinary + ทดสอบแสดงผลรูปเก่าและรูปใหม่
-- [ ] **`P4-05` ตัด Direct SQL Join กับ Core HRM**
+- [x] **`P4-05` ตัด Direct SQL Join กับ Core HRM**
   - เปลี่ยน `listHrmEmployeesForMeeting` / `findActiveHrmEmployeesByIds` ไปเรียก `coreClient.getEmployeeDirectory()` (cache 60s)
   - เปลี่ยน `meetingManager()` ไปใช้ `@hrm/auth` + `coreClient.introspectAuth()`
-- [ ] **`P4-06` ถอด `playwright-core` และแยก Ownership ของ 9 ตาราง**
+- [x] **`P4-06` ถอด `playwright-core` และแยก Ownership ของ 9 ตาราง**
   - ลบ `lib/meeting/chromium.ts`, ลบ `playwright-core` ออกจาก `package.json` ทุกตัว, ลบ `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` และ `MEETING_UPLOAD_DIR` ออกจาก `.env.example`
   - แยก Migration scripts ของ 9 ตาราง Meeting/Feedback ให้เป็นของ `services/meeting-service`
 - [ ] **`P4-07` สลับ Gateway, ทดสอบ End-to-End & Deploy**
