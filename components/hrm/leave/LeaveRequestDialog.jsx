@@ -223,7 +223,7 @@ export function LeaveRequestDialog({ open, mode = "create", initialValues = null
     try {
       const uploadedUrl = await uploadImage(file, {
         scope: "leave",
-        maxBytes: 10 * 1024 * 1024,
+        maxBytes: 2 * 1024 * 1024,
       });
       setAttachmentUrl(uploadedUrl);
     } catch (uploadError) {

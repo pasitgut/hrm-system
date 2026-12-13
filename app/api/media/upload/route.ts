@@ -12,7 +12,7 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_IMAGE_BYTES = 32 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 export const POST = withApiAuth(async (request: NextRequest) => {
   const user = await requireApiUser(request);
@@ -41,7 +41,7 @@ export const POST = withApiAuth(async (request: NextRequest) => {
   if (!(file instanceof File)) return jsonError(400, "กรุณาเลือกไฟล์รูปภาพ");
   if (!file.type.startsWith("image/")) return jsonError(400, "รองรับเฉพาะไฟล์รูปภาพ");
   if (file.size <= 0) return jsonError(400, "ไฟล์รูปภาพว่างเปล่า");
-  if (file.size > MAX_IMAGE_BYTES) return jsonError(400, "ไฟล์รูปภาพต้องมีขนาดไม่เกิน 32 MB");
+  if (file.size > MAX_IMAGE_BYTES) return jsonError(400, "ไฟล์รูปภาพต้องมีขนาดไม่เกิน 4 MB (เซิร์ฟเวอร์รองรับคำขอสูงสุด 4.5 MB)");
 
   try {
     const uploaded = await uploadImageToCloudinary(file, {

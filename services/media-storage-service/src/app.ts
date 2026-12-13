@@ -32,7 +32,7 @@ export type CreateMediaStorageAppOptions = {
   disableRequestLogs?: boolean;
 };
 
-const MAX_IMAGE_BYTES = 32 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 const InternalCloudinaryUploadSchema = z.object({
   source: z.string().min(1),
@@ -145,7 +145,7 @@ export function createMediaStorageApp(options: CreateMediaStorageAppOptions = {}
         }
         if (file.size <= 0 || file.size > MAX_IMAGE_BYTES) {
           set.status = 400;
-          return { error: "ไฟล์รูปภาพต้องมีขนาดไม่เกิน 32 MB" };
+          return { error: "ไฟล์รูปภาพต้องมีขนาดไม่เกิน 4 MB" };
         }
         try {
           const uploaded = await uploadImageToCloudinary(file, {

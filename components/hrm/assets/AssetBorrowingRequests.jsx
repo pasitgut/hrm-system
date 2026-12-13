@@ -39,7 +39,7 @@ function dateText(value) {
 async function uploadAssetImage(file, scope = "asset") {
   return uploadImage(file, {
     scope,
-    maxBytes: 8 * 1024 * 1024,
+    maxBytes: 2 * 1024 * 1024,
     maxDimension: 2400,
   });
 }
