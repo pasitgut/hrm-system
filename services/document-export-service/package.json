@@ -16,5 +16,8 @@
     "exceljs": "^4.4.0",
     "pdfmake": "^0.3.13",
     "zod": "^4.6.5"
+  },
+  "overrides": {
+    "unzipper": "^0.12.5"
   }
 }

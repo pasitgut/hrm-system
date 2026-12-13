@@ -49,18 +49,16 @@
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.3",
     "exceljs": "^4.4.0",
-    "html2canvas": "^1.4.1",
     "jose": "^6.2.12",
-    "jspdf": "^4.2.1",
     "lucide-react": "^1.47.0",
-    "next": "^16.3.5",
+    "next": "^16.5.1",
     "pdfmake": "^0.3.13",
     "postgres": "^3.4.9",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "swr": "^2.5.1",
     "tailwind-merge": "^3.7.0",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^7.0.1",
@@ -77,5 +75,8 @@
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.0.1"
+  },
+  "overrides": {
+    "unzipper": "^0.12.5"
   }
 }
