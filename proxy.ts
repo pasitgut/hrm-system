@@ -16,6 +16,14 @@ export async function proxy(request: NextRequest) {
   if (pathname === "/api/line/webhook" || pathname === "/api/internal/integrations/retry") {
     return NextResponse.next();
   }
+  // Login/logout must be reachable while unauthenticated (the login form
+  // POSTs here). Without this, standalone monolith mode redirects the POST
+  // to /login and sign-in can never succeed (split mode bypasses proxy via
+  // the Gateway, which masked the bug). The handlers do their own
+  // credential checks.
+  if (pathname === "/api/auth/login" || pathname === "/api/auth/logout") {
+    return NextResponse.next();
+  }
   if (
     pathname.startsWith("/join/")
     || pathname.startsWith("/api/meeting/join/")

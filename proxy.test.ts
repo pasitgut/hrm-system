@@ -17,6 +17,11 @@ function requestFor(path: string, token?: string) {
 }
 
 describe("proxy", () => {
+  it("allows unauthenticated login/logout API calls through (standalone monolith sign-in)", async () => {
+    expect((await proxy(requestFor("/api/auth/login"))).headers.get("x-middleware-next")).toBe("1");
+    expect((await proxy(requestFor("/api/auth/logout"))).headers.get("x-middleware-next")).toBe("1");
+    expect((await proxy(requestFor("/api/auth/me"))).status).toBe(307);
+  });
   it("allows only the exact signed webhook and service-auth retry endpoints through session redirects", async () => {
     expect((await proxy(requestFor("/api/line/webhook"))).headers.get("x-middleware-next")).toBe("1");
     expect((await proxy(requestFor("/api/internal/integrations/retry"))).headers.get("x-middleware-next")).toBe("1");
