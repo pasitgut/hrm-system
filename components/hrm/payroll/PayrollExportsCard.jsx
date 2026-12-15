@@ -12,9 +12,9 @@ import {
   RiShieldCheckLine,
 } from "@remixicon/react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { getShortMonthLabel, toBuddhistYear } from "./payrollFormat";
+import { Surface } from "@/components/hrm/common";
 
 export function PayrollExportsCard({
   year,
@@ -79,9 +79,9 @@ export function PayrollExportsCard({
   ];
 
   return (
-    <Card className="p-4">
+    <Surface variant="panel" className="p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-foreground">ไฟล์ส่งออก &amp; รายงานตามกฎหมาย</h2>
+        <h2 className="text-base font-medium text-foreground">ไฟล์ส่งออก &amp; รายงานตามกฎหมาย</h2>
       </div>
       <ul className="mt-3 space-y-2">
         {items.map((item) => {
@@ -178,6 +178,6 @@ export function PayrollExportsCard({
           ไฟล์โอนเงินธนาคาร, ภ.ง.ด.1 และ สปส.1-10 จะเปิดให้ดาวน์โหลดเมื่ออนุมัติและล็อกงวดแล้ว
         </p>
       ) : null}
-    </Card>
+    </Surface>
   );
 }

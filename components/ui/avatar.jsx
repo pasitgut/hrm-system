@@ -18,7 +18,7 @@ export function Avatar({ initials, color = "blue", size = "md", src, alt = "", c
   const dimensions = { sm: "size-8 text-xs", md: "size-10 text-sm", lg: "size-12 text-base" };
   return (
     <AvatarPrimitive.Root
-      className={cx("relative flex shrink-0 overflow-hidden rounded-xl", dimensions[size] || dimensions.md, className)}
+      className={cx("relative flex shrink-0 overflow-hidden rounded-lg", dimensions[size] || dimensions.md, className)}
       role={props["aria-label"] ? "img" : undefined}
       {...props}
     >

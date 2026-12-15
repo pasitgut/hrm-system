@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { RiAddLine, RiFileList3Line } from "@remixicon/react";
 import { Button } from "@/components/ui/button";
 import { useHrmRole } from "@/components/hrm/HrmShell";
-import { PageHeader } from "@/components/hrm/PageHeader";
+import { PageHeader, SectionHeading } from "@/components/hrm/PageHeader";
+import { FeedbackBanner } from "@/components/hrm/common";
 import { LeaveCalendarView } from "@/components/hrm/leave/LeaveCalendarView";
 import { LeaveInsightsView } from "@/components/hrm/leave/LeaveInsightsView";
 import { LeaveListView } from "@/components/hrm/leave/LeaveListView";
@@ -84,26 +85,23 @@ export default function LeaveModule() {
         ) : null}
       />
 
-      {notice ? (
-        <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-status-success/25 bg-status-success/10 px-4 py-3 text-xs font-medium leading-5 text-status-success">
-          <span>{notice}</span>
-          <Button size="xs" variant="ghost" onClick={() => setNotice("")}>ปิด</Button>
-        </div>
-      ) : null}
-      {loadError ? <p role="alert" className="rounded-xl border border-status-danger/25 bg-status-danger/10 px-4 py-3 text-xs leading-5 text-status-danger">{loadError}</p> : null}
+      {notice ? <FeedbackBanner tone="success" onDismiss={() => setNotice("")}>{notice}</FeedbackBanner> : null}
+      {loadError ? <FeedbackBanner tone="danger">{loadError}</FeedbackBanner> : null}
 
       {canViewLeaveData && employeeId ? (
-        <section aria-labelledby="leave-balance-heading">
-          <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <p className="text-xs font-semibold leading-4 uppercase tracking-[0.08em] text-muted-foreground">โควต้าประจำปี</p>
-              <h2 id="leave-balance-heading" className="mt-1 text-base font-semibold leading-6 text-foreground sm:text-lg">สิทธิ์วันลาคงเหลือของฉัน</h2>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-muted-foreground">ปี {new Date().getFullYear() + 543}</span>
-              {canManageQuotas ? <Button size="small" variant="outline" className="min-h-10" onClick={() => setQuotaOpen(true)}>ตั้งค่าโควตา</Button> : null}
-            </div>
-          </div>
+        <section aria-labelledby="leave-balance-heading" className="min-w-0">
+          <SectionHeading
+            id="leave-balance-heading"
+            title="สิทธิ์วันลาคงเหลือของฉัน"
+            description="โควต้าประจำปี"
+            className="mb-3"
+            actions={(
+              <>
+                <span className="text-xs text-muted-foreground">ปี {new Date().getFullYear() + 543}</span>
+                {canManageQuotas ? <Button size="small" variant="outline" className="min-h-10" onClick={() => setQuotaOpen(true)}>ตั้งค่าโควตา</Button> : null}
+              </>
+            )}
+          />
           <LeaveSummaryView refreshKey={refreshKey} />
         </section>
       ) : null}
@@ -111,20 +109,20 @@ export default function LeaveModule() {
       {canViewLeaveData ? (
         <>
           <section className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(360px,0.95fr)]">
-            <LeaveCalendarView items={items} isTeamView={isTeamView} />
+            <LeaveCalendarView items={items} isTeamView={isTeamView} onEdit={setEditTarget} onUpdated={bump} />
             <LeaveRequestPanel items={items} loading={loading} permissions={permissions} onUpdated={handleDecision} />
           </section>
 
           <LeaveInsightsView items={items} isTeamView={isTeamView} />
 
-          <section aria-labelledby="leave-history-heading">
-            <div className="mb-3 flex items-center gap-2">
-              <RiFileList3Line className="size-5 text-muted-foreground" aria-hidden="true" />
-              <div>
-                <h2 id="leave-history-heading" className="text-base font-semibold leading-6 text-foreground sm:text-lg">ประวัติการลา</h2>
-                <p className="text-xs leading-5 text-muted-foreground">รายการคำขอทั้งหมดและสถานะล่าสุด</p>
-              </div>
-            </div>
+          <section aria-labelledby="leave-history-heading" className="min-w-0">
+            <SectionHeading
+              id="leave-history-heading"
+              icon={RiFileList3Line}
+              title="ประวัติการลา"
+              description="รายการคำขอทั้งหมดและสถานะล่าสุด"
+              className="mb-3"
+            />
             <LeaveListView
               items={items}
               loading={loading}

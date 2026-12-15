@@ -10,9 +10,9 @@ import {
   RiUpload2Line,
 } from "@remixicon/react";
 import { SectionHeading } from "@/components/hrm/PageHeader";
+import { MetricStrip, Surface } from "@/components/hrm/common";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectItem } from "@/components/ui/select";
@@ -426,7 +426,7 @@ export function SalarySlipsTab({
       </div>
 
       {sourceMode === "hrm" ? (
-        <Card className="space-y-4 p-5">
+        <Surface variant="panel" className="space-y-4 p-5">
           <SectionHeading
             title={`ออกสลิปเงินเดือนจากข้อมูลระบบ HRM — งวด ${periodDisplay}`}
             description={`เชื่อมโยงข้อมูลฐานเงินเดือน ค่า OT ที่อนุมัติแล้ว และรายการรับ-หักประจำจากระบบ HRM พร้อมคำนวณยอดสะสมรายปี (ม.ค.–${getShortMonthLabel(month)} ${toBuddhistYear(year)}) อัตโนมัติ`}
@@ -610,7 +610,7 @@ export function SalarySlipsTab({
               )}
             </TableBody>
           </Table>
-        </Card>
+        </Surface>
       ) : (
         <>
           <section aria-label="ออกสลิปเงินเดือนจากไฟล์ Excel" className="space-y-4 rounded-lg border border-border bg-card p-5">
@@ -756,24 +756,15 @@ export function SalarySlipsTab({
                 ) : null}
               </div>
 
-              <div className="grid grid-cols-2 overflow-hidden rounded-md border border-border bg-background sm:grid-cols-4">
-                <div className="border-b border-r border-border px-4 py-3 sm:border-b-0">
-                  <p className="text-xs text-muted-foreground">แถวที่นำเข้าได้</p>
-                  <p className="mt-1 text-2xl font-semibold tabular-nums">{previewSummary.validRows}</p>
-                </div>
-                <div className="border-b border-border px-4 py-3 sm:border-b-0 sm:border-r">
-                  <p className="text-xs text-muted-foreground">พนักงาน (คน)</p>
-                  <p className="mt-1 text-2xl font-semibold tabular-nums">{previewSummary.employeeCount}</p>
-                </div>
-                <div className="border-r border-border px-4 py-3">
-                  <p className="text-xs text-muted-foreground">จำนวนเดือนในไฟล์</p>
-                  <p className="mt-1 text-2xl font-semibold tabular-nums">{previewSummary.monthsFound.length}</p>
-                </div>
-                <div className="px-4 py-3">
-                  <p className="text-xs text-muted-foreground">แถวที่มีคำเตือน/ข้อผิดพลาด</p>
-                  <p className="mt-1 text-2xl font-semibold tabular-nums">{previewSummary.issueCount}</p>
-                </div>
-              </div>
+              <MetricStrip
+                label="สรุปผลตรวจสอบไฟล์เงินเดือน"
+                items={[
+                  { label: "แถวที่นำเข้าได้", value: previewSummary.validRows },
+                  { label: "พนักงาน (คน)", value: previewSummary.employeeCount },
+                  { label: "จำนวนเดือนในไฟล์", value: previewSummary.monthsFound.length },
+                  { label: "แถวที่มีคำเตือน/ข้อผิดพลาด", value: previewSummary.issueCount, tone: previewSummary.issueCount ? "danger" : "neutral" },
+                ]}
+              />
 
               <Table>
                 <TableHeader>

@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Select, SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader, SectionHeading } from "@/components/hrm/PageHeader";
+import { MetricStrip } from "@/components/hrm/common";
 import { IntegrationFeatureNotice } from "@/components/hrm/IntegrationNotice";
 import { useHrmRole } from "@/components/hrm/HrmShell";
 import { cn } from "@/lib/utils";
@@ -340,7 +341,7 @@ export default function WorkOverviewPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="hrm-page">
       <PageHeader
         title="ติดตามงาน"
         description="ตรวจสอบกำหนดส่ง สถานะงานย่อย และรายละเอียดผู้ปฏิบัติงาน"
@@ -364,33 +365,18 @@ export default function WorkOverviewPage() {
         />
       </section>
 
-      <section aria-label="สรุปกำหนดส่ง" className="grid grid-cols-2 overflow-hidden rounded-md border border-border bg-card sm:grid-cols-4">
-        <div className="border-b border-border px-4 py-3 sm:border-b-0 sm:border-r">
-          <p className="text-xs text-muted-foreground">งานที่ยังไม่ส่งมอบ</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">{loading ? "—" : totalOutstanding}</p>
-        </div>
-        {(["overdue", "today", "upcoming"]).map((type, index) => (
-          <button
-            key={type}
-            type="button"
-            onClick={() => setDeadlineDialog(type)}
-            className={cn(
-              "min-h-20 px-4 py-3 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              index < 2 && "border-b border-border sm:border-b-0",
-              index === 0 && "sm:border-r",
-              index === 1 && "sm:border-r",
-            )}
-          >
-            <span className="block text-xs text-muted-foreground">{DEADLINE_LABELS[type]}</span>
-            <span className={cn(
-              "mt-1 block text-2xl font-semibold tabular-nums",
-              type === "overdue" && "text-status-danger",
-              type === "today" && "text-status-warning",
-              type === "upcoming" && "text-status-info",
-            )}>{loading ? "—" : outstandingByBucket[type].length}</span>
-          </button>
-        ))}
-      </section>
+      <MetricStrip
+        label="สรุปกำหนดส่ง"
+        items={[
+          { label: "งานที่ยังไม่ส่งมอบ", value: loading ? "—" : totalOutstanding },
+          ...(["overdue", "today", "upcoming"]).map((type) => ({
+            label: DEADLINE_LABELS[type],
+            value: loading ? "—" : outstandingByBucket[type].length,
+            tone: type === "overdue" ? "danger" : type === "today" ? "warning" : "info",
+            onClick: () => setDeadlineDialog(type),
+          })),
+        ]}
+      />
 
       <section className="space-y-3" aria-labelledby="work-list-title">
         <SectionHeading

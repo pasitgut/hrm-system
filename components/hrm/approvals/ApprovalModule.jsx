@@ -13,6 +13,17 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { Tabs, TabList, Tab } from "@/components/ui/tabs";
 import { useHrmRole } from "@/components/hrm/HrmShell";
 import { PageHeader } from "@/components/hrm/PageHeader";
+import {
+  EmptyState,
+  FeedbackBanner,
+  MetricStrip,
+  Skeleton,
+  Surface,
+  Toolbar,
+  ToolbarCount,
+  ToolbarField,
+  ToolbarGroup,
+} from "@/components/hrm/common";
 import { canApproveAssetLoan, canApproveLeave, canApproveOT, canApproveAnything } from "@/lib/auth/permissions";
 import { cx } from "@/utils/cx";
 
@@ -205,42 +216,29 @@ export default function ApprovalModule() {
       description="ตรวจสอบคำขอลา OT และยืมทรัพย์สิน พร้อมดูเหตุผลและตัดสินใจจากรายการเดียว"
         actions={<span className="text-xs text-muted-foreground">{canApproveAny ? "มุมมองหัวหน้างาน" : "ประวัติคำขอของฉัน"}</span>}
       />
-      {notice ? (
-        <div role="status" className="hrm-inline-feedback border-status-success bg-status-success/5 text-status-success">
-          <span>{notice}</span>
-        </div>
-      ) : null}
-      {actionError ? (
-        <div role="alert" className="hrm-inline-feedback border-status-danger bg-status-danger/5 text-status-danger">
-          <span>{actionError}</span>
-          <Button type="button" size="xs" variant="ghost" className="ml-auto" onClick={() => setActionError("")}>ปิด</Button>
-        </div>
-      ) : null}
-      <section aria-label="สรุปคำขอที่ตรงกับตัวกรอง" className="grid grid-cols-2 gap-x-5 gap-y-3 border-y border-border py-3 sm:grid-cols-5">
-        {[
-          ["รอตรวจสอบ", pendingCount],
-          ["อนุมัติแล้ว", approvedCount],
-          ["วันลา", leaveCount],
-          ["OT", otCount],
-          ["ทรัพย์สิน", assetCount],
-        ].map(([label, value]) => (
-          <div key={label} className="flex items-baseline gap-2">
-            <strong className="hrm-numeric text-lg font-semibold leading-6 text-foreground">{value}</strong>
-            <span className="text-xs text-muted-foreground">{label}</span>
-          </div>
-        ))}
-      </section>
+      {notice ? <FeedbackBanner tone="success">{notice}</FeedbackBanner> : null}
+      {actionError ? <FeedbackBanner tone="danger" onDismiss={() => setActionError("")}>{actionError}</FeedbackBanner> : null}
+      <MetricStrip
+        label="สรุปคำขอที่ตรงกับตัวกรอง"
+        items={[
+          { label: "รอตรวจสอบ", value: pendingCount },
+          { label: "อนุมัติแล้ว", value: approvedCount },
+          { label: "วันลา", value: leaveCount },
+          { label: "OT", value: otCount },
+          { label: "ทรัพย์สิน", value: assetCount },
+        ]}
+      />
       <section aria-labelledby="approval-queue-heading" className="min-w-0">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="approval-queue-heading" className="hrm-section-title">รายการคำขอ</h2>
             <p className="hrm-section-description">ดูข้อมูลสำคัญก่อนพิจารณา รายการที่รออนุมัติมีปุ่มดำเนินการในแถวเดียวกัน</p>
           </div>
-          <span className="text-xs text-muted-foreground" aria-live="polite">
+          <ToolbarCount>
             {loading ? "กำลังโหลดรายการ…" : `${visible.length} รายการ`}
-          </span>
+          </ToolbarCount>
         </div>
-        <div className="mt-3 flex flex-col gap-3 border-b border-border pb-3 xl:flex-row xl:items-end xl:justify-between">
+        <Toolbar className="mt-3">
           <Tabs selectedKey={filter} onSelectionChange={(key) => setFilter(String(key))} className="w-auto">
             <TabList aria-label="กรองประเภทคำขอ">
               <Tab id="all">ทั้งหมด</Tab>
@@ -249,9 +247,8 @@ export default function ApprovalModule() {
               <Tab id="asset">ทรัพย์สิน</Tab>
             </TabList>
           </Tabs>
-          <div className="grid gap-2 sm:grid-cols-2 xl:flex xl:items-end">
-            <label className="grid min-w-36 gap-1 text-xs font-medium text-muted-foreground">
-              สถานะ
+          <ToolbarGroup className="grid gap-2 sm:grid-cols-2 xl:flex xl:items-end">
+            <ToolbarField label="สถานะ">
               <Select
                 aria-label="สถานะ"
                 selectedKey={statusFilter}
@@ -266,7 +263,7 @@ export default function ApprovalModule() {
                 <SelectItem id="returned">คืนแล้ว</SelectItem>
                 <SelectItem id="unknown">ไม่ทราบสถานะ</SelectItem>
               </Select>
-            </label>
+            </ToolbarField>
             <DatePickerField
               className="min-w-36"
               label="ตั้งแต่วันที่"
@@ -286,12 +283,12 @@ export default function ApprovalModule() {
                 ล้างตัวกรอง
               </Button>
             ) : null}
-          </div>
-        </div>
-        {loadError ? <p role="alert" className="hrm-inline-feedback mt-3 border-status-danger bg-status-danger/5 text-status-danger">{loadError}</p> : null}
+          </ToolbarGroup>
+        </Toolbar>
+        {loadError ? <FeedbackBanner tone="danger" className="mt-3">{loadError}</FeedbackBanner> : null}
 
         <div className="mt-3 hidden lg:block">
-          <div className="hrm-table-shell">
+          <Surface className="overflow-x-auto">
             <table className="hrm-data-table min-w-[1050px]">
               <thead>
                 <tr>
@@ -332,17 +329,14 @@ export default function ApprovalModule() {
                   </tr>
                 ))}
                 {loading ? Array.from({ length: 3 }, (_, index) => (
-                  <tr key={`loading-${index}`} aria-hidden="true"><td colSpan={6}><div className="h-5 animate-pulse bg-muted" /></td></tr>
+                  <tr key={`loading-${index}`} aria-hidden="true"><td colSpan={6}><Skeleton className="h-5" /></td></tr>
                 )) : null}
               </tbody>
             </table>
             {!loading && visible.length === 0 ? (
-              <div className="hrm-empty-state">
-                <strong className="text-sm font-medium text-foreground">ไม่มีคำขอในหมวดนี้</strong>
-                <span className="text-xs">เลือกตัวกรองอื่นเพื่อดูรายการเพิ่มเติม</span>
-              </div>
+              <EmptyState title="ไม่มีคำขอในหมวดนี้" description="เลือกตัวกรองอื่นเพื่อดูรายการเพิ่มเติม" />
             ) : null}
-          </div>
+          </Surface>
         </div>
 
         <div className="mt-3 divide-y divide-border border-y border-border lg:hidden">
@@ -373,12 +367,9 @@ export default function ApprovalModule() {
               </div>
             </article>
           ))}
-          {loading ? <div className="space-y-2 py-4" aria-label="กำลังโหลดรายการ">{[0, 1, 2].map((item) => <div key={item} className="h-14 animate-pulse bg-muted" />)}</div> : null}
+          {loading ? <div className="space-y-2 py-4" aria-label="กำลังโหลดรายการ">{[0, 1, 2].map((item) => <Skeleton key={item} className="h-14" />)}</div> : null}
           {!loading && visible.length === 0 ? (
-            <div className="hrm-empty-state">
-              <strong className="text-sm font-medium text-foreground">ไม่มีคำขอในหมวดนี้</strong>
-              <span className="text-xs">เลือกตัวกรองอื่นเพื่อดูรายการเพิ่มเติม</span>
-            </div>
+            <EmptyState title="ไม่มีคำขอในหมวดนี้" description="เลือกตัวกรองอื่นเพื่อดูรายการเพิ่มเติม" />
           ) : null}
         </div>
 

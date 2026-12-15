@@ -16,6 +16,7 @@ import { Badge, Chip } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { PageHeader, SectionHeading } from "@/components/hrm/PageHeader";
+import { FeedbackBanner, Skeleton } from "@/components/hrm/common";
 import { useHrmRole } from "@/components/hrm/HrmShell";
 import { formatThaiDate } from "@/components/hrm/employees/employee-workflow";
 import { formatDateRange, formatDays, statusColor as leaveStatusColor } from "@/components/hrm/leave/leaveStatus";
@@ -238,26 +239,28 @@ export default function ProfileModule() {
       />
 
       {error ? (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-status-danger/30 bg-status-danger/5 px-4 py-3 text-sm text-status-danger">
-          <span>{error}</span>
-          <Button type="button" size="small" variant="outline" onClick={() => setAttempt((count) => count + 1)}>
-            โหลดข้อมูลใหม่
-          </Button>
-        </div>
+        <FeedbackBanner tone="danger">
+          <span className="flex flex-wrap items-center justify-between gap-3">
+            {error}
+            <Button type="button" size="small" variant="outline" onClick={() => setAttempt((count) => count + 1)}>
+              โหลดข้อมูลใหม่
+            </Button>
+          </span>
+        </FeedbackBanner>
       ) : null}
 
       {loading && !data ? (
         <div className="space-y-4" aria-label="กำลังโหลดข้อมูลโปรไฟล์">
-          <div className="h-32 animate-pulse rounded-lg border border-border bg-muted/50" />
-          <div className="h-56 animate-pulse rounded-lg border border-border bg-muted/50" />
-          <div className="h-44 animate-pulse rounded-lg border border-border bg-muted/50" />
+          <Skeleton className="h-32 rounded-lg" />
+          <Skeleton className="h-56 rounded-lg" />
+          <Skeleton className="h-44 rounded-lg" />
         </div>
       ) : null}
 
       {!loading && account?.isSystemAdmin && !employee ? (
         <section aria-labelledby="profile-admin-title" className="rounded-lg border border-border bg-card p-5">
           <div className="flex flex-wrap items-start gap-4">
-            <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-muted text-foreground">
+            <div className="grid size-12 shrink-0 place-items-center rounded-lg bg-muted text-foreground">
               <RiShieldUserLine className="size-6" aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1 space-y-1">

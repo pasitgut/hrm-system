@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { RiAddLine } from "@remixicon/react";
 import { PageHeader } from "@/components/hrm/PageHeader";
+import { Surface } from "@/components/hrm/common";
 import { IntegrationFeatureNotice } from "@/components/hrm/IntegrationNotice";
 import { AssetBorrowingRequests } from "@/components/hrm/assets/AssetBorrowingRequests";
 import { Button } from "@/components/ui/button";
@@ -20,7 +21,7 @@ export default function AssetModule() {
   const canCreateRequest = manager || Boolean(user && canCreateOwnAssetRequests(user.permissions));
 
   return (
-    <div className="space-y-5">
+    <div className="hrm-page">
       <PageHeader
         eyebrow="People operations"
         title="การยืมคืนทรัพย์สิน"
@@ -42,7 +43,7 @@ export default function AssetModule() {
           onCreateClose={() => setCreateOpen(false)}
         />
       ) : (
-        <p className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">บัญชีนี้จัดการแม่แบบ Agreement ได้ แต่ไม่มีสิทธิ์ดูคำขอยืมทรัพย์สิน</p>
+        <Surface as="p" padded className="text-sm text-muted-foreground">บัญชีนี้จัดการแม่แบบ Agreement ได้ แต่ไม่มีสิทธิ์ดูคำขอยืมทรัพย์สิน</Surface>
       )}
     </div>
   );

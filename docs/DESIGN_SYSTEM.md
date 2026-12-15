@@ -4,7 +4,7 @@ This document is the source of truth for UI work across HRM. Build new screens f
 
 ## Product philosophy
 
-- Keep the interface quiet, white-first, and content-led. Blue identifies actions and selection; neutral surfaces carry most of the screen.
+- Keep the interface quiet, white-first, and content-led. Brand blue (`--primary`) identifies actions and selection; neutral surfaces carry most of the screen.
 - Optimize for daily scanning: put the employee, request, amount, date, and current status where they can be found quickly.
 - Use a surface only when it groups related information. Prefer spacing, alignment, and dividers over nested cards.
 - Keep common actions predictable, labels direct, and feedback close to the control that caused it.
@@ -18,16 +18,16 @@ Use semantic CSS variables from `styles/theme.css` and semantic Tailwind classes
 | --- | --- | --- |
 | `--background` | `#ffffff` | Main application canvas |
 | `--card` / `--popover` | `#ffffff` | Grouped content and overlays |
-| `--foreground` | `#202a35` | Main text |
-| `--muted` | `#f6f7f8` | Quiet neutral fill, hover, and table header |
-| `--muted-foreground` | `#667085` | Secondary copy and metadata |
-| `--border` | `#e4e7eb` | Dividers and surface boundaries |
-| `--input` | `#cfd5dc` | Form-control boundaries |
-| `--primary` | `#2f80ed` | Primary action, link, focus, selected navigation |
+| `--foreground` | `#16202b` | Main text |
+| `--muted` | `#f5f7fa` | Quiet neutral fill, hover, and table header |
+| `--muted-foreground` | `#5b6b7f` | Secondary copy and metadata |
+| `--border` | `#e2e8f0` | Dividers and surface boundaries |
+| `--input` | `#c6d2e1` | Form-control boundaries |
+| `--primary` | `#2563eb` | Brand blue primary action, link, focus, selected navigation |
 | `--status-success` | `#26734d` | Approved and completed |
 | `--status-warning` | `#9a5b08` | Pending and needs attention |
 | `--status-danger` | `#b42318` | Rejected, destructive, or failed |
-| `--status-neutral` | `#667085` | Inactive, cancelled, or informational metadata |
+| `--status-neutral` | `#5b6b7f` | Inactive, cancelled, or informational metadata |
 
 Dark mode uses the same semantic roles and stays supported. Keep large surfaces neutral in both modes. Use low-opacity status fills with the matching status token; never communicate status by color alone.
 
@@ -74,6 +74,23 @@ Use this order when it fits the workflow:
 5. Related history, guidance, or secondary detail after the main task.
 
 Use `components/hrm/PageHeader.jsx` for page headings. Do not add a second title in the top bar. Section headings should be brief and may include one secondary action.
+
+### Shared HRM components
+
+Compose pages from `components/hrm/common/` instead of re-declaring surface classes:
+
+| Component | Use |
+| --- | --- |
+| `Surface`, `SurfaceHeader`, `SurfaceBody` | One flat bordered surface for grouped content |
+| `Toolbar`, `ToolbarGroup`, `ToolbarField`, `ToolbarCount` | Search, filters, view controls, and result counts |
+| `FilterBar`, `FilterButton` | Compact rectangular filters (pass `tab` for tab semantics) |
+| `FeedbackBanner` | Success, danger, warning, and info feedback with optional dismiss |
+| `MetricStrip`, `MetricCard` (aliases `Metric`, `MetricBlock`) | Clearly separated summary boxes instead of oversized KPI cards |
+| `EmptyState` | Empty and no-results states with an optional action |
+| `Skeleton`, `SkeletonRows` | Loading placeholders that preserve layout |
+| `SummaryRow` | Label/value rows inside request dialogs |
+
+Keep page-specific behavior, copy, and permissions in the page; move only the shared presentation into these components.
 
 ## Cards and surfaces
 

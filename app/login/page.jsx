@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { RiEyeLine, RiEyeOffLine } from "@remixicon/react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ export default function LoginPage() {
   const next = searchParams.get("next") || "/";
   const [error, setError] = useState(null);
   const [isPending, setIsPending] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -47,50 +49,67 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background px-4 py-10">
-      <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
-        <div className="mb-6 text-center">
-          <span className="mx-auto mb-4 grid size-12 place-items-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground">
+    <div className="flex min-h-dvh items-center justify-center bg-muted/50 px-4 py-10">
+      <div className="w-full max-w-sm">
+        <div className="mb-6 flex items-center gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">
             HRM
           </span>
-          <h1 className="hrm-form-title">เข้าสู่ระบบ</h1>
-          <p className="mt-1 text-sm text-muted-foreground">HRM</p>
+          <div className="min-w-0">
+            <h1 className="text-lg font-semibold leading-6 text-foreground">เข้าสู่ระบบ</h1>
+            <p className="text-sm leading-5 text-muted-foreground">ระบบจัดการงานบุคคล</p>
+          </div>
         </div>
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          <div className="space-y-1.5">
-            <Label htmlFor="identifier">อีเมลหรือรหัสพนักงาน</Label>
-            <Input
-              id="identifier"
-              name="identifier"
-              type="text"
-              autoComplete="username"
-              placeholder="admin, อีเมล หรือรหัสพนักงาน"
-              isRequired
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="password">รหัสผ่าน</Label>
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              placeholder="••••••••"
-              isRequired
-            />
-          </div>
-          {error ? (
-            <p
-              role="alert"
-              className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm leading-5 text-destructive"
-            >
-              {error}
-            </p>
-          ) : null}
-          <Button type="submit" className="w-full" isDisabled={isPending}>
-            {isPending ? "กำลังเข้าสู่ระบบ..." : "เข้าสู่ระบบ"}
-          </Button>
-        </form>
+
+        <div className="rounded-xl border border-border bg-card p-6 sm:p-7">
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            <div className="space-y-1.5">
+              <Label htmlFor="identifier">อีเมลหรือรหัสพนักงาน</Label>
+              <Input
+                id="identifier"
+                name="identifier"
+                type="text"
+                autoComplete="username"
+                placeholder="admin, อีเมล หรือรหัสพนักงาน"
+                isRequired
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="password">รหัสผ่าน</Label>
+              <div className="relative">
+                <Input
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  placeholder="••••••••"
+                  inputClassName="pr-11"
+                  isRequired
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((value) => !value)}
+                  aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+                  aria-pressed={showPassword}
+                  className="absolute right-1 top-1 grid size-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {showPassword ? <RiEyeOffLine className="size-4" aria-hidden="true" /> : <RiEyeLine className="size-4" aria-hidden="true" />}
+                </button>
+              </div>
+            </div>
+            {error ? (
+              <p
+                role="alert"
+                className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm leading-5 text-destructive"
+              >
+                {error}
+              </p>
+            ) : null}
+            <Button type="submit" className="w-full" isDisabled={isPending}>
+              {isPending ? "กำลังเข้าสู่ระบบ..." : "เข้าสู่ระบบ"}
+            </Button>
+          </form>
+        </div>
       </div>
     </div>
   );

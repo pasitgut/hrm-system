@@ -5,12 +5,12 @@ import { RiAlertLine, RiCheckLine, RiErrorWarningLine, RiSearchLine } from "@rem
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { formatMoney, getAvatarColor, getEmployeeInitials } from "./payrollFormat";
+import { EmptyState, SkeletonRows, Surface } from "@/components/hrm/common";
 
 function ReviewCell({ row, onInspect }) {
   if (row.hasBlockingIssue) {
@@ -115,10 +115,10 @@ export function PayrollTableCard({
   }, [filteredRows]);
 
   return (
-    <Card className="min-w-0 overflow-hidden">
+    <Surface variant="panel" className="min-w-0 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold leading-6 text-foreground">ผลคำนวณรายบุคคล</h2>
+          <h2 className="text-lg font-medium leading-7 text-foreground">ผลคำนวณรายบุคคล</h2>
           <p className="text-xs text-muted-foreground">
             แสดง {filteredRows.length.toLocaleString("th-TH")} จาก {rows.length.toLocaleString("th-TH")} รายการ · คลิกแถวเพื่อดูรายละเอียด
           </p>
@@ -146,7 +146,8 @@ export function PayrollTableCard({
         </div>
       </div>
 
-      <Table>
+      <div className="hidden md:block">
+      <Table className="[&_td]:py-3.5 [&_th]:py-3">
         <TableHeader>
           <TableRow>
             <TableHead>พนักงาน</TableHead>
@@ -246,6 +247,51 @@ export function PayrollTableCard({
           </TableFooter>
         ) : null}
       </Table>
-    </Card>
+      </div>
+
+      <div className="grid gap-2 p-3 md:hidden">
+        {loading ? <SkeletonRows rows={3} /> : filteredRows.length === 0 ? (
+          <EmptyState title={rows.length === 0 ? "ไม่พบพนักงานที่ปฏิบัติงานในงวดนี้" : "ไม่พบรายการที่ตรงกับเงื่อนไขการค้นหา"} />
+        ) : filteredRows.map((row) => (
+          <button
+            key={row.employeeId}
+            type="button"
+            onClick={() => onSelectRow?.(row)}
+            className={cn(
+              "min-w-0 rounded-lg border border-border bg-card p-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              row.hasBlockingIssue && "border-status-danger/30 bg-status-danger/5",
+            )}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Avatar
+                  size="sm"
+                  src={row.avatarUrl || undefined}
+                  initials={getEmployeeInitials(row.name, row.code || "-")}
+                  color={getAvatarColor(row.code || row.name)}
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-foreground">{row.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">{row.code ? `${row.code} · ` : ""}{row.department || "ไม่ระบุแผนก"}</p>
+                </div>
+              </div>
+              {row.hasBlockingIssue ? (
+                <span className="shrink-0 rounded-sm bg-status-danger/10 px-1.5 py-0.5 text-[11px] font-medium text-status-danger">ข้อมูลไม่ครบ</span>
+              ) : row.needsReview ? (
+                <span className="shrink-0 rounded-sm bg-status-warning/10 px-1.5 py-0.5 text-[11px] font-medium text-status-warning">ตรวจสอบ</span>
+              ) : row.isVerified ? (
+                <span className="shrink-0 rounded-sm bg-status-success/10 px-1.5 py-0.5 text-[11px] font-medium text-status-success">ยืนยันแล้ว</span>
+              ) : null}
+            </div>
+            <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+              <div><dt className="text-muted-foreground">รวมเงินได้</dt><dd className="tabular-nums">{formatMoney(row.incomeTotal)}</dd></div>
+              <div><dt className="text-muted-foreground">สุทธิ</dt><dd className="font-medium tabular-nums">{formatMoney(row.netPay)}</dd></div>
+              <div><dt className="text-muted-foreground">ภาษี</dt><dd className="tabular-nums">{formatMoney(row.taxAmount)}</dd></div>
+              <div><dt className="text-muted-foreground">ปกส.</dt><dd className="tabular-nums">{formatMoney(row.socialSecurityAmount)}</dd></div>
+            </dl>
+          </button>
+        ))}
+      </div>
+    </Surface>
   );
 }

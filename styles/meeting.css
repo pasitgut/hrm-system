@@ -16,16 +16,16 @@
 
 .tm-scope {
   color-scheme: light;
-  --ink: #203744;
-  --muted: #566c78;
-  --accent: #26779f;
-  --accent-deep: #1e5f82;
-  --navy: #1b3649;
-  --line: #e0e8eb;
+  --ink: #172033;
+  --muted: #5b6b7f;
+  --accent: #2563eb;
+  --accent-deep: #1d4ed8;
+  --navy: #172554;
+  --line: #e2e8f0;
   --surface: #fff;
-  --ground: #f4f9fc;
-  --sidebar: #eaf4f9;
-  --soft: #e5f3fb;
+  --ground: #f6f8fc;
+  --sidebar: #eef4ff;
+  --soft: #e5edff;
   --amber: #98632a;
   --red: #b14040;
   --positive: #47795f;
@@ -150,7 +150,7 @@
   }
   .date-entry-control:focus-within {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px #26779f14;
+    box-shadow: 0 0 0 3px #1d4ed814;
   }
   .date-entry-control .date-entry-text {
     flex: 1 1 auto;
@@ -235,7 +235,7 @@
   :where(input, textarea, select):focus {
     outline: 0;
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px #26779f14;
+    box-shadow: 0 0 0 3px #1d4ed814;
   }
   input::placeholder,
   textarea::placeholder {
@@ -564,7 +564,7 @@
   }
   .search:focus-within {
     border-color: var(--accent);
-    box-shadow: 0 0 0 2px #26779f18;
+    box-shadow: 0 0 0 2px #1d4ed818;
   }
   .list-filters {
     display: flex;

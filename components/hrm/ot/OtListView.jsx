@@ -11,33 +11,23 @@ import { useHrmRole } from "@/components/hrm/HrmShell";
 import { canViewCompanyOtData } from "@/lib/auth/rolePermissionAccess";
 import { canManageOwnOtRequests } from "@/lib/auth/permissions";
 import { OT_STATUS_TABS, currentMonthInBangkok, formatMonthLabel, overtimeTypeLabel, shiftMonth, statusColor } from "@/components/hrm/ot/otStatus";
-import { cx } from "@/utils/cx";
+import { EmptyState, FilterBar, FilterButton, SkeletonRows, Surface } from "@/components/hrm/common";
 
 function StatusTabs({ selected, counts, onChange }) {
   return (
-    <div className="flex flex-wrap gap-2" role="tablist" aria-label="กรองสถานะ OT">
-      {OT_STATUS_TABS.map((tab) => {
-        const isSelected = selected === tab.key;
-        return (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isSelected}
-            key={tab.key}
-            onClick={() => onChange(tab.key)}
-            className={cx(
-              "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium leading-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              isSelected ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-          >
-            {tab.label}
-            <span className={cx("rounded-full px-1.5 py-0.5 text-xs font-medium leading-4", isSelected ? "bg-card/20 text-primary-foreground" : "bg-muted text-muted-foreground")}>
-              {counts[tab.key] ?? 0}
-            </span>
-          </button>
-        );
-      })}
-    </div>
+    <FilterBar label="กรองสถานะ OT" tab>
+      {OT_STATUS_TABS.map((tab) => (
+        <FilterButton
+          key={tab.key}
+          tab
+          selected={selected === tab.key}
+          count={counts[tab.key] ?? 0}
+          onClick={() => onChange(tab.key)}
+        >
+          {tab.label}
+        </FilterButton>
+      ))}
+    </FilterBar>
   );
 }
 
@@ -86,7 +76,7 @@ function OtRow({ item, showEmployeeColumn, showActionsColumn, canManage, onEdit,
 
 function OtCard({ item, showEmployeeColumn, canManage, onEdit, onCancel }) {
   return (
-    <article className="rounded-xl border border-border bg-card p-4 shadow-xs">
+    <Surface as="article" padded>
       <div className="flex items-start justify-between gap-3">
         <div>
           <strong className="block text-sm font-medium leading-5 text-foreground">{item.date}</strong>
@@ -104,7 +94,7 @@ function OtCard({ item, showEmployeeColumn, canManage, onEdit, onCancel }) {
           </div>
         </div>
       ) : null}
-    </article>
+    </Surface>
   );
 }
 
@@ -207,15 +197,15 @@ export function OtListView({ items: itemsProp, refreshKey = 0, onEdit = () => {}
   return (
     <div className="space-y-4">
       {!itemsProp ? (
-        <div className="flex items-center justify-between rounded-xl border border-border bg-card p-3 shadow-sm">
+        <Surface padded="sm" className="flex items-center justify-between">
           <IconButton icon={RiArrowLeftSLine} aria-label="เดือนก่อนหน้า" onClick={() => setMonth((current) => shiftMonth(current, -1))} />
           <strong className="text-sm font-semibold leading-5 text-foreground">{formatMonthLabel(month)}</strong>
           <IconButton icon={RiArrowRightSLine} aria-label="เดือนถัดไป" onClick={() => setMonth((current) => shiftMonth(current, 1))} />
-        </div>
+        </Surface>
       ) : null}
       <StatusTabs selected={statusFilter} counts={counts} onChange={setStatusFilter} />
-      {error ? <p className="text-xs leading-5 text-status-danger">{error}</p> : null}
-      <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+      {error ? <p role="alert" className="text-xs leading-5 text-status-danger">{error}</p> : null}
+      <Surface>
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[760px] text-left">
             <thead className="bg-muted">
@@ -257,9 +247,11 @@ export function OtListView({ items: itemsProp, refreshKey = 0, onEdit = () => {}
             />
           ))}
         </div>
-        {!loading && filtered.length === 0 ? <p className="p-10 text-center text-xs leading-5 text-muted-foreground">ไม่พบรายการ OT ในหมวดนี้</p> : null}
-        {loading ? <p className="p-10 text-center text-xs leading-5 text-muted-foreground">กำลังโหลดข้อมูล...</p> : null}
-      </section>
+        {!loading && filtered.length === 0 ? (
+          <EmptyState title="ไม่พบรายการ OT ในหมวดนี้" description="ลองเลือกตัวกรองสถานะอื่น" />
+        ) : null}
+        {loading ? <SkeletonRows rows={4} className="p-4" /> : null}
+      </Surface>
       <HrmDialog
         open={Boolean(cancelTarget)}
         onClose={() => setCancelTarget(null)}

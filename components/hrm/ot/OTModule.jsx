@@ -11,7 +11,8 @@ import {
 } from "@remixicon/react";
 import { Button } from "@/components/ui/button";
 import { useHrmRole } from "@/components/hrm/HrmShell";
-import { PageHeader } from "@/components/hrm/PageHeader";
+import { PageHeader, SectionHeading } from "@/components/hrm/PageHeader";
+import { FeedbackBanner } from "@/components/hrm/common";
 import { AddOtDialog } from "@/components/hrm/ot/AddOtDialog";
 import { OtCalendarView } from "@/components/hrm/ot/OtCalendarView";
 import { OtListView } from "@/components/hrm/ot/OtListView";
@@ -111,28 +112,19 @@ export default function OTModule() {
         };
 
   const summarySection = (
-    <section aria-labelledby="ot-summary-heading">
-      <div className="mb-3">
-        <p className="text-xs font-semibold leading-4 uppercase tracking-[0.08em] text-muted-foreground">
-          {viewMode === "executive"
-            ? "ภาพรวมงบประมาณและชั่วโมงทำงาน"
-            : viewMode === "hr"
-              ? "ภาพรวมและคำนวณค่า OT"
-              : "ชั่วโมงทำงานล่วงเวลาส่วนตัว"}
-        </p>
-        <h2 id="ot-summary-heading" className="mt-1 text-base font-semibold leading-6 text-foreground sm:text-lg">
-          {viewMode === "executive"
-            ? "สรุปภาระชั่วโมงและงบประมาณ OT องค์กร"
-            : viewMode === "hr"
-              ? "สรุปชั่วโมงและคำนวณค่า OT ทั้งบริษัท"
-              : "สรุปชั่วโมง OT ของฉัน"}
-        </h2>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">
-          {viewMode === "employee"
-            ? "สรุปชั่วโมง OT ส่วนตัวรายเดือนแยกตามสถานะคำขอ (วันที่ 1 ถึงวันสุดท้ายของเดือน)"
-            : "ดูชั่วโมงและยอด OT ที่อนุมัติรายเดือน (วันที่ 1 ถึงวันสุดท้ายของเดือน)"}
-        </p>
-      </div>
+    <section aria-labelledby="ot-summary-heading" className="min-w-0">
+      <SectionHeading
+        id="ot-summary-heading"
+        className="mb-3"
+        title={viewMode === "executive"
+          ? "สรุปภาระชั่วโมงและงบประมาณ OT องค์กร"
+          : viewMode === "hr"
+            ? "สรุปชั่วโมงและคำนวณค่า OT ทั้งบริษัท"
+            : "สรุปชั่วโมง OT ของฉัน"}
+        description={viewMode === "employee"
+          ? "สรุปชั่วโมง OT ส่วนตัวรายเดือนแยกตามสถานะคำขอ (วันที่ 1 ถึงวันสุดท้ายของเดือน)"
+          : "ดูชั่วโมงและยอด OT ที่อนุมัติรายเดือน (วันที่ 1 ถึงวันสุดท้ายของเดือน)"}
+      />
       <OtSummaryView refreshKey={refreshKey} mode={viewMode} />
     </section>
   );
@@ -145,6 +137,8 @@ export default function OTModule() {
             refreshKey={refreshKey}
             eyebrow="ตารางเวลาส่วนตัว"
             title="ปฏิทิน OT ของฉัน"
+            onEdit={setEditingItem}
+            onUpdated={() => announce("บันทึกผลการพิจารณาคำขอ OT แล้ว")}
           />
           <OtRequestPanel
             refreshKey={refreshKey}
@@ -177,6 +171,8 @@ export default function OTModule() {
             refreshKey={refreshKey}
             eyebrow={viewMode === "executive" ? "ตารางเวลาองค์กร" : "ตารางเวลาทั้งบริษัท"}
             title={viewMode === "executive" ? "ปฏิทิน OT องค์กร" : "ปฏิทิน OT ทั้งบริษัท"}
+            onEdit={setEditingItem}
+            onUpdated={() => announce("บันทึกผลการพิจารณาคำขอ OT แล้ว")}
           />
         </>
       )}
@@ -184,24 +180,20 @@ export default function OTModule() {
   );
 
   const historySection = (
-    <section aria-labelledby="ot-history-heading">
-      <div className="mb-3 flex items-center gap-2">
-        <RiFileList3Line className="size-5 text-muted-foreground" aria-hidden="true" />
-        <div>
-          <h2 id="ot-history-heading" className="text-base font-semibold leading-6 text-foreground sm:text-lg">
-            {viewMode === "executive"
-              ? "รายการคำขอ OT ทั้งองค์กร"
-              : viewMode === "hr"
-                ? "ประวัติคำขอ OT ทั้งบริษัท"
-                : "ประวัติคำขอ OT ของฉัน"}
-          </h2>
-          <p className="text-xs leading-5 text-muted-foreground">
-            {viewMode === "employee"
-              ? "ตรวจสอบรายการ แก้ไข หรือยกเลิกคำขอที่ยังรอจัดการ"
-              : "ตรวจสอบรายการคำขอทั้งหมดและกรองตามสถานะการพิจารณา"}
-          </p>
-        </div>
-      </div>
+    <section aria-labelledby="ot-history-heading" className="min-w-0">
+      <SectionHeading
+        id="ot-history-heading"
+        icon={RiFileList3Line}
+        className="mb-3"
+        title={viewMode === "executive"
+          ? "รายการคำขอ OT ทั้งองค์กร"
+          : viewMode === "hr"
+            ? "ประวัติคำขอ OT ทั้งบริษัท"
+            : "ประวัติคำขอ OT ของฉัน"}
+        description={viewMode === "employee"
+          ? "ตรวจสอบรายการ แก้ไข หรือยกเลิกคำขอที่ยังรอจัดการ"
+          : "ตรวจสอบรายการคำขอทั้งหมดและกรองตามสถานะการพิจารณา"}
+      />
       <OtListView
         refreshKey={refreshKey}
         onEdit={setEditingItem}
@@ -219,12 +211,7 @@ export default function OTModule() {
         actions={headerConfig.actions}
       />
 
-      {notice ? (
-        <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-status-success/25 bg-status-success/10 px-4 py-3 text-xs font-medium leading-5 text-status-success">
-          <span>{notice}</span>
-          <Button size="xs" variant="ghost" onClick={() => setNotice("")}>ปิด</Button>
-        </div>
-      ) : null}
+      {notice ? <FeedbackBanner tone="success" onDismiss={() => setNotice("")}>{notice}</FeedbackBanner> : null}
 
       {viewMode === "employee" ? (
         <>

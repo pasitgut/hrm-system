@@ -270,13 +270,15 @@ describe("PayrollModule (HRM-linked dashboard & separate salary slip tab)", () =
     expect(screen.getByText("ใบสรุปจ่ายเงินเดือน (TJARUSCH)")).toBeInTheDocument();
     expect(screen.getByText("Payroll Register (XLSX)")).toBeInTheDocument();
 
-    expect(await screen.findByText("วิภาวดี ศรีสุข")).toBeInTheDocument();
-    expect(screen.getByText("ธนากร มั่นคง")).toBeInTheDocument();
+    // The responsive payroll view renders the desktop table and mobile cards
+    // in parallel, so the employee name intentionally appears more than once.
+    expect((await screen.findAllByText("วิภาวดี ศรีสุข")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("ธนากร มั่นคง").length).toBeGreaterThan(0);
 
     // Filter to only items needing review
     fireEvent.click(screen.getByRole("checkbox"));
     expect(screen.queryByText("วิภาวดี ศรีสุข")).not.toBeInTheDocument();
-    expect(screen.getByText("ธนากร มั่นคง")).toBeInTheDocument();
+    expect(screen.getAllByText("ธนากร มั่นคง").length).toBeGreaterThan(0);
 
     // Open row detail dialog & verify employee
     fireEvent.click(screen.getByRole("button", { name: "ตรวจสอบ" }));
@@ -292,7 +294,7 @@ describe("PayrollModule (HRM-linked dashboard & separate salary slip tab)", () =
         }),
       ),
     );
-    expect(await screen.findByText("ยืนยันแล้ว")).toBeInTheDocument();
+    expect((await screen.findAllByText("ยืนยันแล้ว")).length).toBeGreaterThan(0);
   });
 
   it("switches to ออกสลิปเงินเดือน tab and supports both HRM-linked slips and Excel upload preview", async () => {
@@ -353,7 +355,9 @@ describe("PayrollModule (HRM-linked dashboard & separate salary slip tab)", () =
     }
 
     render(<PayrollModule permissions={["salary_slips.view", "employees.compensation.view", "salary_slips.export"]} />);
-    expect(await screen.findByText("วิภาวดี ศรีสุข")).toBeInTheDocument();
+    // The responsive payroll view renders the desktop table and mobile cards
+    // in parallel, so the employee name intentionally appears more than once.
+    expect((await screen.findAllByText("วิภาวดี ศรีสุข")).length).toBeGreaterThan(0);
 
     activateTab(/ออกสลิปเงินเดือน/);
 
@@ -379,7 +383,7 @@ describe("PayrollModule (HRM-linked dashboard & separate salary slip tab)", () =
 
     fireEvent.click(screen.getByRole("button", { name: "ตรวจสอบไฟล์ก่อนออกสลิป" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/salary-slips/parse", expect.anything()));
-    expect(await screen.findByText("ทดสอบ พนักงาน")).toBeInTheDocument();
+    expect((await screen.findAllByText("ทดสอบ พนักงาน")).length).toBeGreaterThan(0);
   });
 
   it("supports 16-column sheet editing, periods tab, and statutory reports tab", async () => {
@@ -429,7 +433,9 @@ describe("PayrollModule (HRM-linked dashboard & separate salary slip tab)", () =
     vi.stubGlobal("fetch", fetchMock);
 
     render(<PayrollModule permissions={["salary_slips.view", "employees.compensation.view", "salary_slips.export"]} />);
-    expect(await screen.findByText("วิภาวดี ศรีสุข")).toBeInTheDocument();
+    // The responsive payroll view renders the desktop table and mobile cards
+    // in parallel, so the employee name intentionally appears more than once.
+    expect((await screen.findAllByText("วิภาวดี ศรีสุข")).length).toBeGreaterThan(0);
 
     // Tab 2: 16-column payroll sheet & employee override dialog
     activateTab(/ตารางคำนวณรายงวด/);
@@ -452,7 +458,7 @@ describe("PayrollModule (HRM-linked dashboard & separate salary slip tab)", () =
 
     // Tab 3: Period management list
     activateTab(/จัดการงวดเงินเดือน/);
-    expect(await screen.findByText("2026-09-01")).toBeInTheDocument();
+    expect((await screen.findAllByText("2026-09-01")).length).toBeGreaterThan(0);
 
     // Tab 5: Statutory reports (สปส.1-10 / ภ.ง.ด.1 / กท.20 ก)
     activateTab(/รายงานภาษี & สปส\./);
@@ -494,7 +500,9 @@ describe("PayrollModule (HRM-linked dashboard & separate salary slip tab)", () =
     }
 
     render(<PayrollModule permissions={["salary_slips.view", "employees.compensation.view", "salary_slips.export"]} />);
-    expect(await screen.findByText("วิภาวดี ศรีสุข")).toBeInTheDocument();
+    // The responsive payroll view renders the desktop table and mobile cards
+    // in parallel, so the employee name intentionally appears more than once.
+    expect((await screen.findAllByText("วิภาวดี ศรีสุข")).length).toBeGreaterThan(0);
 
     // Dashboard export card opens TJARUSCH preview dialog & fetches inline PDF
     fireEvent.click(screen.getByTitle("ดูตัวอย่าง PDF ก่อนส่งออก"));

@@ -46,12 +46,13 @@ export default function ChangePasswordPage() {
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-10">
-      <section className="w-full max-w-md rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
-        <div className="mb-6 text-center">
-          <span className="mx-auto mb-4 grid size-12 place-items-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground">HRM</span>
-          <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">HRM</p>
-          <h1 className="hrm-form-title mt-2">ตั้งรหัสผ่านใหม่</h1>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">เพื่อความปลอดภัย กรุณาเปลี่ยนรหัสผ่านเริ่มต้นก่อนเริ่มใช้งาน</p>
+      <section className="w-full max-w-md rounded-xl border border-border bg-card p-6 sm:p-8">
+        <div className="mb-6 flex items-start gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">HRM</span>
+          <div className="min-w-0">
+            <h1 className="hrm-form-title">ตั้งรหัสผ่านใหม่</h1>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">เพื่อความปลอดภัย กรุณาเปลี่ยนรหัสผ่านเริ่มต้นก่อนเริ่มใช้งาน</p>
+          </div>
         </div>
 
         {success ? (

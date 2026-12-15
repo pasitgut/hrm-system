@@ -100,10 +100,10 @@ function NavigationLink({ item, active, collapsed = false, onNavigate }) {
       title={collapsed ? item.label : undefined}
       onClick={onNavigate}
       className={cx(
-        "group relative flex min-h-10 min-w-0 items-center gap-3 rounded-md border-l-2 px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "group relative flex min-h-10 min-w-0 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         active
-          ? "border-primary bg-primary/5 text-primary"
-          : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
+          ? "bg-primary/10 font-semibold text-primary"
+          : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground",
         collapsed && "justify-center px-0",
       )}
     >
@@ -118,7 +118,7 @@ function NavigationGroups({ groups, active, collapsed = false, onNavigate, mobil
     <nav aria-label={mobile ? "เมนูหลักบนมือถือ" : "เมนูหลัก"} className={cx("min-w-0", mobile && "grid grid-cols-2 gap-x-2 gap-y-1")}>
       {groups.map((group) => (
         <section key={group.label} className={cx("min-w-0", mobile ? "contents" : "mb-5 last:mb-0")}>
-          <h2 className={cx("px-3 pb-1 text-[11px] font-medium leading-5 text-muted-foreground", mobile && "col-span-2 pt-2 first:pt-0", collapsed && !mobile && "lg:sr-only")}>
+          <h2 className={cx("px-3 pb-1 text-[11px] font-semibold leading-5 tracking-wide text-muted-foreground", mobile && "col-span-2 pt-2 first:pt-0", collapsed && !mobile && "lg:sr-only")}>
             {group.label}
           </h2>
           <div className={cx("space-y-0.5", mobile && "contents")}>
@@ -165,7 +165,7 @@ function Header({ displayName, darkMode, onToggleTheme, collapsed, onToggleSideb
         <RiMenu2Line aria-hidden="true" />
       </Button>
       <div className="flex min-w-0 items-center gap-2 lg:hidden">
-        <span className="grid size-8 place-items-center rounded-md bg-muted text-primary" aria-hidden="true">
+        <span className="grid size-8 place-items-center rounded-md bg-primary text-primary-foreground" aria-hidden="true">
           <RiUserLine className="size-4" />
         </span>
         <span className="truncate text-sm font-semibold">HRM</span>
@@ -214,23 +214,25 @@ export default function HrmShell({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
-  const active = pathname === "/profile" ? "profile"
-    : pathname === "/ot" ? "ot"
-    : pathname.startsWith("/work-tracking") ? "work"
-    : pathname === "/payroll" ? "payroll"
-      : pathname === "/leave" ? "leave"
-        : pathname === "/assets" ? "assets"
-          : pathname === "/employees" ? "employees"
-          : pathname === "/documents" ? "documents"
-            : pathname === "/approvals" ? "approvals"
-              : pathname === "/reports" ? "reports"
-                : pathname === "/meetings" || pathname?.startsWith("/meetings/") ? "meetings"
-                  : pathname === "/feedback" || pathname?.startsWith("/feedback/") ? "feedback"
-                    : pathname === "/internal-errors" || pathname?.startsWith("/internal-errors/") ? "internal_errors"
-                      : pathname.startsWith("/settings/permissions") ? "permissions"
-                        : pathname.startsWith("/settings/admin-data") ? "admin_data"
-                          : pathname.startsWith("/settings/import") ? "import"
-                            : pathname === "/settings" ? "settings"
+  // Match section prefixes so nested routes (e.g. /assets/inventory) keep their
+  // parent item highlighted in the sidebar.
+  const active = pathname?.startsWith("/profile") ? "profile"
+    : pathname?.startsWith("/work-tracking") ? "work"
+    : pathname?.startsWith("/ot") ? "ot"
+    : pathname?.startsWith("/payroll") ? "payroll"
+      : pathname?.startsWith("/leave") ? "leave"
+        : pathname?.startsWith("/assets") ? "assets"
+          : pathname?.startsWith("/employees") ? "employees"
+          : pathname?.startsWith("/documents") ? "documents"
+            : pathname?.startsWith("/approvals") ? "approvals"
+              : pathname?.startsWith("/reports") ? "reports"
+                : pathname?.startsWith("/meetings") ? "meetings"
+                  : pathname?.startsWith("/feedback") ? "feedback"
+                    : pathname?.startsWith("/internal-errors") ? "internal_errors"
+                      : pathname?.startsWith("/settings/permissions") ? "permissions"
+                        : pathname?.startsWith("/settings/admin-data") ? "admin_data"
+                          : pathname?.startsWith("/settings/import") ? "import"
+                            : pathname?.startsWith("/settings") ? "settings"
                               : "overview";
   const groups = useMemo(() => {
     const nextGroups = baseGroups.map((group) => ({
@@ -354,7 +356,7 @@ export default function HrmShell({
         <div className="min-h-dvh bg-background">
           <aside
             className={cx(
-              "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-border bg-card px-2 py-4 transition-[width] duration-150 lg:flex",
+              "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-border bg-sidebar px-2 py-4 transition-[width] duration-150 lg:flex",
               collapsed ? "w-16" : "w-60",
             )}
           >
@@ -376,7 +378,8 @@ export default function HrmShell({
               aria-label={collapsed ? `${displayName} · โปรไฟล์ของฉัน` : undefined}
               title={collapsed ? `${displayName} · โปรไฟล์ของฉัน` : "เปิดโปรไฟล์ของฉัน"}
               className={cx(
-                "mt-4 flex min-h-10 min-w-0 items-center gap-2 rounded-md border-t border-border px-2 pt-3 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "mt-4 flex min-h-10 min-w-0 items-center gap-2 rounded-md border-t border-border px-2 pt-3 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                active === "profile" && "bg-primary/10",
                 collapsed && "justify-center px-0",
               )}
             >
@@ -403,7 +406,7 @@ export default function HrmShell({
               onToggleMobileMenu={() => setMobileMenuOpen((value) => !value)}
             />
             {mobileMenuOpen ? (
-              <div id="mobile-navigation" className="border-b border-border bg-card px-4 py-3 lg:hidden sm:px-6">
+              <div id="mobile-navigation" className="border-b border-border bg-sidebar px-4 py-3 lg:hidden sm:px-6">
                 <NavigationGroups groups={groups} active={active} mobile onNavigate={() => setMobileMenuOpen(false)} />
               </div>
             ) : null}

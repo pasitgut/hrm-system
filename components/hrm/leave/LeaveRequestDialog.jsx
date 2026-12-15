@@ -9,6 +9,7 @@ import { DatePickerField } from "@/components/ui/date-picker-field";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { HrmDialog } from "@/components/hrm/HrmDialog";
+import { SummaryRow } from "@/components/hrm/common";
 import { useHrmRole } from "@/components/hrm/HrmShell";
 import { IntegrationFeatureNotice, useHrmIntegrations } from "@/components/hrm/IntegrationNotice";
 import { formatDays } from "@/components/hrm/leave/leaveStatus";
@@ -311,7 +312,7 @@ export function LeaveRequestDialog({ open, mode = "create", initialValues = null
     >
       <form id={formId} className="space-y-5" onSubmit={submit}>
         {!isEdit ? (
-          <div className="flex items-center justify-between rounded-xl border border-border bg-muted/40 px-4 py-3">
+          <div className="flex items-center justify-between rounded-md border border-border bg-muted/40 px-4 py-3">
             <span className="text-xs leading-5 text-muted-foreground">สถานะคำขอใหม่</span>
             <Chip variant="caption" color="yellow">รอจัดการ</Chip>
           </div>
@@ -348,13 +349,7 @@ export function LeaveRequestDialog({ open, mode = "create", initialValues = null
           <DatePickerField label="วันที่เริ่มลา" value={startDate} onChange={handleStartChange} isRequired />
           <DatePickerField label="วันที่สิ้นสุดการลา" value={endDate} onChange={setEndDate} isRequired />
         </div>
-        <div className="flex items-center justify-between rounded-xl border border-primary/20 bg-primary/5 px-4 py-3">
-          <div className="flex items-center gap-2">
-            <RiInformationLine className="size-5 text-primary" aria-hidden />
-            <span className="text-xs leading-5 text-muted-foreground">จำนวนวันลา</span>
-          </div>
-          <strong className="text-lg font-semibold tracking-tight leading-6 text-primary">{formatDays(days)}</strong>
-        </div>
+        <SummaryRow icon={RiInformationLine} label="จำนวนวันลา" value={formatDays(days)} tone="primary" />
         {quotaLoading ? (
           <p role="status" className="text-xs leading-5 text-muted-foreground">กำลังตรวจสอบโควต้าคงเหลือสำหรับปี {quotaYear}...</p>
         ) : quotaError ? (
@@ -362,13 +357,13 @@ export function LeaveRequestDialog({ open, mode = "create", initialValues = null
         ) : !selectedQuota ? (
           <p role="alert" className="text-xs leading-5 text-status-danger">ไม่พบข้อมูลโควต้าสำหรับประเภทการลานี้ จึงยังส่งคำขอไม่ได้</p>
         ) : selectedQuota.annualQuotaDays == null ? (
-          <p className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-xs leading-5 text-muted-foreground">ประเภทนี้ไม่มีการจำกัดโควต้ารายปี</p>
+          <p className="rounded-md border border-border bg-muted/40 px-4 py-3 text-xs leading-5 text-muted-foreground">ประเภทนี้ไม่มีการจำกัดโควต้ารายปี</p>
         ) : quotaExceeded ? (
-          <div role="alert" className="rounded-xl border border-status-danger/30 bg-status-danger/5 px-4 py-3 text-xs leading-5 text-status-danger">
+          <div role="alert" className="rounded-md border border-status-danger/30 bg-status-danger/5 px-4 py-3 text-xs leading-5 text-status-danger">
             จำนวนวันที่ขอ ({formatDays(days)} วัน) เกินโควต้าคงเหลือของประเภทนี้ ({formatDays(availableDays)} วัน) กรุณาปรับช่วงวันลา
           </div>
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-4 py-3 text-xs leading-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-4 py-3 text-xs leading-5">
             <span className="text-muted-foreground">โควต้าปี {quotaYear}: ใช้แล้ว {formatDays(selectedQuota.usedDays)} วัน · รออนุมัติ {formatDays(Math.max(0, selectedQuota.pendingDays - ownPendingDays))} วัน · ทั้งหมด {formatDays(selectedQuota.annualQuotaDays)} วัน</span>
             <span className="font-medium text-foreground">คงเหลือ {formatDays(availableDays)} วัน</span>
           </div>

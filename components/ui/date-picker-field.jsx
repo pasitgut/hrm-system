@@ -299,7 +299,7 @@ export function DatePickerField({
         disabled={isControlDisabled}
         onClick={() => (open ? setOpen(false) : openCalendar())}
         className={cx(
-          "inline-flex h-10 w-full min-w-0 items-center gap-2 rounded-sm border border-input bg-background px-3 text-left text-sm text-foreground transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+          "inline-flex h-10 w-full min-w-0 items-center gap-2 rounded-md border border-input bg-card px-3 text-left text-sm text-foreground transition-colors hover:border-primary/50 hover:bg-muted/40 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
           !selectedDate && "text-muted-foreground",
           isReadOnly && "cursor-default",
         )}
@@ -325,7 +325,7 @@ export function DatePickerField({
           }}
           style={portalTarget ? popoverPosition || { visibility: "hidden" } : undefined}
           className={cx(
-            "hrm-popover-surface absolute z-50 w-[min(21.5rem,calc(100vw-2rem))] rounded-md border border-border bg-popover p-3 text-popover-foreground",
+            "hrm-popover-surface absolute z-50 w-[min(21.5rem,calc(100vw-2rem))] rounded-lg border border-border bg-popover p-3 text-popover-foreground",
             portalTarget ? "overflow-y-auto overscroll-contain" : "right-0 top-full mt-1.5",
           )}
         >
@@ -340,7 +340,7 @@ export function DatePickerField({
                   aria-label="เลือกเดือน"
                   value={visibleMonth.month}
                   onChange={(event) => selectMonth(Number(event.target.value))}
-                  className="h-8 min-w-0 flex-1 rounded-sm border border-input bg-background px-1.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {THAI_MONTHS.map((label, index) => (
                     <option key={label} value={index + 1}>{label}</option>
@@ -350,7 +350,7 @@ export function DatePickerField({
                   aria-label="เลือกปี"
                   value={visibleMonth.year}
                   onChange={(event) => selectYear(Number(event.target.value))}
-                  className="h-8 min-w-0 rounded-sm border border-input bg-background px-1.5 text-xs font-medium tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-8 min-w-0 rounded-md border border-input bg-background px-1.5 text-xs font-medium tabular-nums text-foreground transition-colors hover:border-primary/50 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {yearOptions.map((yearOption) => (
                     <option key={yearOption} value={yearOption}>{yearOption + 543} ({yearOption})</option>
@@ -386,7 +386,7 @@ export function DatePickerField({
                     triggerRef.current?.focus();
                   }
                 }}
-                className="h-8 min-w-0 flex-1 rounded-sm border border-input bg-background px-2 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-xs text-foreground transition-colors placeholder:text-muted-foreground hover:border-primary/50 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
               <Button type="button" size="xs" variant="outline" onClick={applyManualInput}>
                 ตกลง
@@ -423,7 +423,7 @@ export function DatePickerField({
                   onKeyDown={(event) => handleCalendarKeyDown(event, date)}
                   onClick={() => setSelectedDate(date)}
                   className={cx(
-                    "grid h-9 w-full place-items-center rounded-sm text-xs tabular-nums text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:text-muted-foreground/50",
+                    "grid h-9 w-full place-items-center rounded-md text-xs tabular-nums text-foreground transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:text-muted-foreground/50",
                     isSelected && "bg-primary font-semibold text-primary-foreground hover:bg-primary",
                     isToday && !isSelected && "font-semibold text-primary ring-1 ring-primary/40",
                   )}

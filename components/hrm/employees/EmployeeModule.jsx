@@ -23,6 +23,7 @@ import { Tab, TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { useHrmRole } from "@/components/hrm/HrmShell";
 import { HrmDialog } from "@/components/hrm/HrmDialog";
 import { PageHeader } from "@/components/hrm/PageHeader";
+import { EmptyState, SkeletonRows, Surface } from "@/components/hrm/common";
 import { IntegrationFeatureNotice } from "@/components/hrm/IntegrationNotice";
 import { EmployeeDocumentsPanel } from "@/components/hrm/employees/EmployeeDocumentsPanel";
 import {
@@ -798,7 +799,7 @@ export default function EmployeeModule() {
         </div>
       ) : null}
 
-      <section className="overflow-hidden rounded-lg border border-border bg-card">
+      <Surface>
         <div className="grid gap-3 border-b border-border p-3 sm:p-4 xl:grid-cols-[minmax(15rem,1fr)_13rem_13rem] xl:items-center">
           <Input aria-label="ค้นหาพนักงาน" placeholder="ค้นหาชื่อ รหัส หรืออีเมล" value={query} onChange={setQuery} leadingIcon={RiSearchLine} />
           <Select aria-label="กรองตามแผนก" selectedKey={departmentFilter} onSelectionChange={(key) => setDepartmentFilter(String(key))} size="sm">
@@ -863,17 +864,14 @@ export default function EmployeeModule() {
           {pageItems.map((employee) => <EmployeeCard key={employee.id} employee={employee} tenureAsOf={tenureAsOf} canEdit={canEditEmployee} canManagePayroll={canManageCompensation} canOffboard={canOffboard} onView={setSelected} onEdit={openEdit} onPayroll={openPayrollSettings} onOffboardEmployee={beginOffboard} />)}
         </div>
 
-        {listLoading ? (
-          <div className="space-y-3 p-4" aria-label="กำลังโหลดรายชื่อพนักงาน">
-            {[0, 1, 2].map((item) => <div key={item} className="h-12 animate-pulse rounded-md bg-muted" />)}
-          </div>
-        ) : null}
+        {listLoading ? <SkeletonRows rows={3} className="p-4" /> : null}
         {!listLoading && !listError && filtered.length === 0 ? (
-          <div className="px-4 py-12 text-center">
+          <EmptyState
+            title="ไม่พบพนักงานที่ตรงกับตัวกรอง"
+            description="ลองเปลี่ยนคำค้นหา แผนก หรือประเภทการจ้าง"
+          >
             <RiTeamLine className="mx-auto size-8 text-muted-foreground" aria-hidden="true" />
-            <p className="mt-3 text-sm font-medium text-foreground">ไม่พบพนักงานที่ตรงกับตัวกรอง</p>
-            <p className="mt-1 text-sm text-muted-foreground">ลองเปลี่ยนคำค้นหา แผนก หรือประเภทการจ้าง</p>
-          </div>
+          </EmptyState>
         ) : null}
         {!listLoading && !listError && filtered.length > 0 ? (
           <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-xs text-muted-foreground">
@@ -885,7 +883,7 @@ export default function EmployeeModule() {
             </div>
           </footer>
         ) : null}
-      </section>
+      </Surface>
 
       <HrmDialog
         open={formOpen}
@@ -893,7 +891,6 @@ export default function EmployeeModule() {
         title={editing ? "แก้ไขข้อมูลพนักงาน" : "เพิ่มพนักงาน"}
         description={editing ? `${editing.code ? `${editing.code} · ` : ""}${editing.firstName} ${editing.lastName}` : (form.role === "executive" ? "บทบาทผู้บริหารไม่จำเป็นต้องระบุรหัสพนักงาน" : "กำหนดรหัสพนักงานเองเป็นตัวเลข 4 หลัก เช่น 2603")}
         size={canViewDocuments || canViewCompensation ? "lg" : "md"}
-        className="border-t-4 border-t-primary"
         footer={<><Button type="button" variant="secondary" onClick={closeForm} disabled={saving || uploadingAvatar}>ยกเลิก</Button><Button type="submit" form="employee-form" disabled={saving || uploadingAvatar}>{saving ? "กำลังบันทึก..." : uploadingAvatar ? "กำลังอัปโหลดรูป..." : "บันทึกข้อมูล"}</Button></>}
       >
         <form id="employee-form" className="min-w-0" onSubmit={saveEmployee} noValidate>

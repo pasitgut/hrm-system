@@ -9,6 +9,7 @@ import { DatePickerField } from "@/components/ui/date-picker-field";
 import { TimePicker } from "@/components/ui/time-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { HrmDialog } from "@/components/hrm/HrmDialog";
+import { SummaryRow } from "@/components/hrm/common";
 import { computeDurationHours, formatDuration } from "@/components/hrm/ot/otStatus";
 
 function defaultDate() {
@@ -135,22 +136,15 @@ export function AddOtDialog({ open, onClose, editingItem = null, onCreated = () 
       }
     >
       <form id="add-ot-form" className="space-y-5" onSubmit={submit}>
-        <div className="flex items-center justify-between rounded-xl border border-border bg-muted/40 px-4 py-3">
-          <span className="text-xs leading-5 text-muted-foreground">{isEditing ? "สถานะคำขอ" : "สถานะคำขอใหม่"}</span>
+        <SummaryRow label={isEditing ? "สถานะคำขอ" : "สถานะคำขอใหม่"}>
           <Chip variant="caption" color="yellow">รอจัดการ</Chip>
-        </div>
+        </SummaryRow>
         <div className="grid gap-4 md:grid-cols-[1.15fr_0.925fr_0.925fr]">
           <DatePickerField label="วันที่ทำ OT" value={date} onChange={setDate} isRequired />
           <TimePicker label="เวลาที่เริ่ม" value={startTime} onChange={setStartTime} isRequired />
           <TimePicker label="เวลาที่สิ้นสุด" value={endTime} onChange={setEndTime} isRequired />
         </div>
-        <div className="flex items-center justify-between rounded-xl border border-primary/20 bg-primary/5 px-4 py-3">
-          <div className="flex items-center gap-2">
-            <RiInformationLine className="size-5 text-primary" aria-hidden />
-            <span className="text-xs leading-5 text-muted-foreground">ระยะเวลาทำ OT</span>
-          </div>
-          <strong className="text-lg font-semibold tracking-tight leading-6 text-primary">{durationLabel}</strong>
-        </div>
+        <SummaryRow icon={RiInformationLine} label="ระยะเวลาทำ OT" value={durationLabel} tone="primary" />
         <Textarea
           label="รายละเอียดงานที่ทำ"
           placeholder="ระบุงานที่ทำในช่วงเวลา OT"

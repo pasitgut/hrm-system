@@ -14,6 +14,7 @@ import {
   RiTableLine,
 } from "@remixicon/react";
 import { PageHeader } from "@/components/hrm/PageHeader";
+import { FeedbackBanner } from "@/components/hrm/common";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectItem } from "@/components/ui/select";
@@ -264,9 +265,8 @@ export default function PayrollModule({ permissions = [] }) {
       : (loadError || "ไม่พบข้อมูลรอบเงินเดือนสำหรับงวดที่เลือก");
 
   return (
-    <div className="hrm-page space-y-5">
+    <div className="hrm-page payroll-scope">
       <PageHeader
-        eyebrow="HRM · PAYROLL THAILAND"
         title={periodHeading}
         description={periodDescription}
         actions={(
@@ -387,21 +387,9 @@ export default function PayrollModule({ permissions = [] }) {
         )}
       />
 
-      {loadError ? (
-        <p role="alert" className="rounded-md border border-status-danger/30 bg-status-danger/10 px-4 py-3 text-sm text-status-danger">
-          {loadError}
-        </p>
-      ) : null}
-      {actionError ? (
-        <p role="alert" className="rounded-md border border-status-danger/30 bg-status-danger/10 px-4 py-3 text-sm text-status-danger">
-          {actionError}
-        </p>
-      ) : null}
-      {actionNotice ? (
-        <p role="status" className="rounded-md border border-status-success/30 bg-status-success/10 px-4 py-3 text-sm text-status-success">
-          {actionNotice}
-        </p>
-      ) : null}
+      {loadError ? <FeedbackBanner tone="danger">{loadError}</FeedbackBanner> : null}
+      {actionError ? <FeedbackBanner tone="danger" onDismiss={() => setActionError("")}>{actionError}</FeedbackBanner> : null}
+      {actionNotice ? <FeedbackBanner tone="success">{actionNotice}</FeedbackBanner> : null}
 
       <Tabs selectedKey={activeTab} onSelectionChange={(key) => setActiveTab(String(key))}>
         <TabList aria-label="มุมมองระบบเงินเดือน">
@@ -422,7 +410,7 @@ export default function PayrollModule({ permissions = [] }) {
           </Tab>
         </TabList>
 
-        <TabPanel id="payroll" className="mt-4 space-y-5">
+        <TabPanel id="payroll" className="mt-5 space-y-5">
           <PayrollStepper payroll={payroll} />
 
           <PayrollKpiRow

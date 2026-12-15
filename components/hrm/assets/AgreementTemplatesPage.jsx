@@ -54,7 +54,7 @@ export default function AgreementTemplatesPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="hrm-page">
       <PageHeader
         eyebrow="People operations"
         title="Agreement"

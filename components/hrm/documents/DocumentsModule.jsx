@@ -16,6 +16,7 @@ import { Select, SelectItem } from "@/components/ui/select";
 import { Table } from "@/components/ui/table";
 import { HrmDialog } from "@/components/hrm/HrmDialog";
 import { PageHeader } from "@/components/hrm/PageHeader";
+import { EmptyState, FeedbackBanner, Surface } from "@/components/hrm/common";
 import { IntegrationFeatureNotice } from "@/components/hrm/IntegrationNotice";
 import { useHrmIntegrations, useHrmRole } from "@/components/hrm/HrmShell";
 import {
@@ -362,7 +363,7 @@ export default function DocumentsModule() {
   ) : null;
 
   return (
-    <div className="space-y-6">
+    <div className="hrm-page">
       <PageHeader
         eyebrow="ข้อมูลและไฟล์พนักงาน"
         title="เอกสาร"
@@ -372,7 +373,7 @@ export default function DocumentsModule() {
 
       <IntegrationFeatureNotice service="googleDrive" />
 
-      {notice ? <Feedback>{notice}</Feedback> : null}
+      {notice ? <FeedbackBanner tone="success" onDismiss={() => setNotice("")}>{notice}</FeedbackBanner> : null}
 
       <section aria-label="รายการเอกสารพนักงาน" className="space-y-4">
         <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(220px,1fr)_minmax(180px,0.7fr)_minmax(140px,0.45fr)]">
@@ -432,37 +433,32 @@ export default function DocumentsModule() {
         </div>
 
         {loadError ? (
-          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 border-y border-status-danger/30 py-3 text-sm">
-            <span className="text-status-danger">{loadError}</span>
-            <Button type="button" variant="outline" size="sm" leadingIcon={RiRefreshLine} onClick={() => loadDocuments()}>
-              โหลดอีกครั้ง
-            </Button>
-          </div>
+          <FeedbackBanner tone="danger">
+            <span className="flex flex-wrap items-center justify-between gap-3">
+              {loadError}
+              <Button type="button" variant="outline" size="sm" leadingIcon={RiRefreshLine} onClick={() => loadDocuments()}>
+                โหลดอีกครั้ง
+              </Button>
+            </span>
+          </FeedbackBanner>
         ) : null}
 
         {!loading && !loadError && visibleItems.length === 0 ? (
-          <div className="flex flex-col items-start gap-3 border-y border-border py-7">
-            <div className="flex items-start gap-3">
-              <RiFileTextLine className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <div>
-                <h2 className="text-sm font-semibold text-foreground">
-                  {items.length ? "ไม่พบเอกสารที่ตรงกับตัวกรอง" : "ยังไม่มีเอกสารที่เปิดดูได้"}
-                </h2>
-                <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-                  {items.length
-                    ? "ลองค้นด้วยคำอื่น หรือปรับตัวกรองพนักงานและชนิดไฟล์"
-                    : canUpload
-                      ? "เพิ่มเอกสารให้พนักงานได้จากปุ่มอัปโหลดด้านบน"
-                      : "เอกสารจะแสดงที่นี่เมื่อผู้จัดการแชร์สิทธิ์ให้บัญชีของคุณ"}
-                </p>
-              </div>
-            </div>
-            {!items.length && canUpload ? (
+          <EmptyState
+            title={items.length ? "ไม่พบเอกสารที่ตรงกับตัวกรอง" : "ยังไม่มีเอกสารที่เปิดดูได้"}
+            description={items.length
+              ? "ลองค้นด้วยคำอื่น หรือปรับตัวกรองพนักงานและชนิดไฟล์"
+              : canUpload
+                ? "เพิ่มเอกสารให้พนักงานได้จากปุ่มอัปโหลดด้านบน"
+                : "เอกสารจะแสดงที่นี่เมื่อผู้จัดการแชร์สิทธิ์ให้บัญชีของคุณ"}
+            action={!items.length && canUpload ? (
               <Button type="button" variant="outline" leadingIcon={RiUpload2Line} onClick={openUpload} disabled={employeesLoading}>
                 อัปโหลดเอกสาร
               </Button>
             ) : null}
-          </div>
+          >
+            <RiFileTextLine className="mx-auto size-5 text-muted-foreground" aria-hidden="true" />
+          </EmptyState>
         ) : null}
 
         {visibleItems.length > 0 ? (
@@ -510,9 +506,9 @@ export default function DocumentsModule() {
               </Table>
             </div>
 
-            <div className="divide-y divide-border border-y border-border md:hidden">
+            <Surface className="divide-y divide-border md:hidden">
               {visibleItems.map((item) => (
-                <article key={item.id} className="space-y-2.5 py-3">
+                <article key={item.id} className="space-y-2.5 px-4 py-3">
                   <div className="flex min-w-0 items-start gap-2.5">
                     <RiFileTextLine className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <div className="min-w-0 flex-1">
@@ -532,7 +528,7 @@ export default function DocumentsModule() {
                   </div>
                 </article>
               ))}
-            </div>
+            </Surface>
           </>
         ) : null}
       </section>

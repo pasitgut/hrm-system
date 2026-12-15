@@ -15,9 +15,9 @@ import {
   RiUpload2Line,
 } from "@remixicon/react";
 import { HrmDialog } from "@/components/hrm/HrmDialog";
+import { Surface } from "@/components/hrm/common";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectItem } from "@/components/ui/select";
 import { buildPayrollSummarySheetModel } from "@/lib/payroll/summary-sheet-model";
@@ -319,7 +319,7 @@ export function PayrollSheetTab({
 
   return (
     <div className="space-y-4">
-      <Card className="p-4">
+      <Surface variant="panel" className="p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             {canOperate ? (
@@ -491,7 +491,7 @@ export function PayrollSheetTab({
             </div>
           </div>
         </div>
-      </Card>
+      </Surface>
 
       {tableView === "summary" ? (
         <PayrollSummarySheetTable
@@ -503,7 +503,7 @@ export function PayrollSheetTab({
           }}
         />
       ) : (
-      <Card className="min-w-0 overflow-hidden">
+      <Surface variant="panel" className="min-w-0 overflow-hidden">
         <div className="hrm-table-shell border-y-0">
           <table className="hrm-data-table min-w-[1650px]">
             <thead>
@@ -643,7 +643,7 @@ export function PayrollSheetTab({
             ) : null}
           </table>
         </div>
-      </Card>
+      </Surface>
       )}
 
       {/* บันทึกจำนวนวันทำงานรายงวด */}

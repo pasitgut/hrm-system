@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Chip } from "@/components/ui/badge";
+import { Surface } from "@/components/hrm/common";
 import { useHrmRole } from "@/components/hrm/HrmShell";
 import { withCustomLeaveTypes } from "@/components/hrm/leave/leaveTypes";
 import { cn } from "@/lib/utils";
@@ -16,7 +17,7 @@ function QuotaCard({ type, quota }) {
     : Math.min(100, Math.round((usedDays / quota.annualQuotaDays) * 100));
 
   return (
-    <article className="min-w-0 p-3 sm:p-4">
+    <Surface as="article" padded>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className={cn("size-2.5 rounded-full", type.dotClass)} aria-hidden="true" />
@@ -49,7 +50,7 @@ function QuotaCard({ type, quota }) {
           <div className={cn("h-full transition-[width]", type.barClass)} style={{ width: `${progress}%` }} />
         </div>
       ) : null}
-    </article>
+    </Surface>
   );
 }
 
@@ -94,7 +95,7 @@ export function LeaveSummaryView({ refreshKey = 0 }) {
       {loading && !summary ? (
         <p className="border-y border-border py-6 text-center text-xs text-muted-foreground">กำลังโหลดสิทธิ์วันลา...</p>
       ) : (
-        <div className="grid divide-y divide-border border-y border-border sm:grid-cols-2 sm:divide-y-0 sm:divide-x xl:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {types.map((type) => <QuotaCard key={type.code} type={type} quota={quotas.get(type.code)} />)}
         </div>
       )}

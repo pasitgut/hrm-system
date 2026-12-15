@@ -1,12 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { RiArrowRightSLine, RiCheckLine, RiCloseLine, RiEditLine } from "@remixicon/react";
 import { Calendar, CalendarNavigation } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Tabs, Tab, TabList, TabPanel } from "@/components/ui/tabs";
 import { Chip } from "@/components/ui/badge";
 import { HrmDialog } from "@/components/hrm/HrmDialog";
+import { Surface } from "@/components/hrm/common";
+import { useHrmRole } from "@/components/hrm/HrmShell";
+import { canApproveOT, canManageOwnOtRequests } from "@/lib/auth/permissions";
 import { currentMonthInBangkok, formatMonthLabel, shiftMonth, statusColor } from "@/components/hrm/ot/otStatus";
 import { cn } from "@/lib/utils";
 
@@ -101,24 +105,33 @@ function formatPeriodLabel(view, dateKey, period) {
   return formatter.format(toUtcDate(period.start)) + " – " + formatter.format(toUtcDate(period.end));
 }
 
-function OtAgendaItem({ item }) {
+function OtAgendaItem({ item, onOpen }) {
   return (
     <li className="py-3 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <strong className="block break-words text-sm font-medium leading-5 text-foreground">{item.employeeName}</strong>
-          <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            <time>{item.startTime}</time> – <time>{item.endTime}</time> · {item.durationHours} ชม.
-          </p>
+      <button
+        type="button"
+        onClick={() => onOpen?.(item)}
+        className="flex w-full items-start gap-3 text-left transition-colors hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0">
+              <strong className="block break-words text-sm font-medium leading-5 text-foreground">{item.employeeName}</strong>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                <time>{item.startTime}</time> – <time>{item.endTime}</time> · {item.durationHours} ชม.
+              </p>
+            </div>
+            <Chip variant="caption" color={statusColor(item.statusCode)}>{item.statusName}</Chip>
+          </div>
+          <p className="mt-2 break-words text-xs leading-5 text-muted-foreground">{item.reason}</p>
         </div>
-        <Chip variant="caption" color={statusColor(item.statusCode)}>{item.statusName}</Chip>
-      </div>
-      <p className="mt-2 break-words text-xs leading-5 text-muted-foreground">{item.reason}</p>
+        <RiArrowRightSLine className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      </button>
     </li>
   );
 }
 
-function OtAgenda({ dates, itemsByDate, loading }) {
+function OtAgenda({ dates, itemsByDate, loading, onOpen }) {
   return (
     <div className="px-4 py-2 sm:px-5">
       <div className="divide-y divide-border border-y border-border">
@@ -134,7 +147,7 @@ function OtAgenda({ dates, itemsByDate, loading }) {
               </div>
               {dateItems.length ? (
                 <ul className="mt-3 divide-y divide-border">
-                  {dateItems.map((item) => <OtAgendaItem key={item.id} item={item} />)}
+                  {dateItems.map((item) => <OtAgendaItem key={item.id} item={item} onOpen={onOpen} />)}
                 </ul>
               ) : loading ? null : <p className="mt-2 text-xs leading-5 text-muted-foreground">ไม่มีรายการ OT</p>}
             </section>
@@ -145,7 +158,7 @@ function OtAgenda({ dates, itemsByDate, loading }) {
   );
 }
 
-function OtWeekGrid({ dates, itemsByDate, loading }) {
+function OtWeekGrid({ dates, itemsByDate, loading, onOpen }) {
   return (
     <div
       className="overflow-x-auto p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4"
@@ -169,7 +182,12 @@ function OtWeekGrid({ dates, itemsByDate, loading }) {
               </header>
               <div className="min-h-28 px-2">
                 {dayItems.map((item) => (
-                  <article key={item.id} className="border-b border-border py-2 last:border-b-0">
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onOpen?.(item)}
+                    className="block w-full border-b border-border py-2 text-left transition-colors last:border-b-0 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  >
                     <p className="text-[11px] font-semibold leading-4 tabular-nums text-foreground">
                       <time>{item.startTime}</time>–<time>{item.endTime}</time>
                     </p>
@@ -185,7 +203,7 @@ function OtWeekGrid({ dates, itemsByDate, loading }) {
                     <p className="mt-1 break-words text-[10px] leading-4 text-muted-foreground" title={item.reason}>
                       {item.reason}
                     </p>
-                  </article>
+                  </button>
                 ))}
                 {!loading && dayItems.length === 0 ? (
                   <p className="py-3 text-[11px] leading-4 text-muted-foreground">ไม่มี OT</p>
@@ -199,7 +217,15 @@ function OtWeekGrid({ dates, itemsByDate, loading }) {
   );
 }
 
-export function OtCalendarView({ refreshKey = 0, eyebrow = "ตารางเวลาทำงาน", title = "ปฏิทิน OT" }) {
+export function OtCalendarView({ refreshKey = 0, eyebrow = "ตารางเวลาทำงาน", title = "ปฏิทิน OT", onEdit, onUpdated }) {
+  const user = useHrmRole() ?? {};
+  const permissions = user.permissions ?? [];
+  const employeeId = user.employeeId;
+  const canApprove = canApproveOT(permissions);
+  const canManageOwn = canManageOwnOtRequests(permissions);
+  const [detailItem, setDetailItem] = useState(null);
+  const [actionError, setActionError] = useState("");
+  const [busy, setBusy] = useState(false);
   const [cursorDate, setCursorDate] = useState(() => currentDateInBangkok());
   const [view, setView] = useState("monthly");
   const month = cursorDate.slice(0, 7);
@@ -304,12 +330,69 @@ export function OtCalendarView({ refreshKey = 0, eyebrow = "ตารางเ�
     setSelectedDate(null);
   }
 
+  function openDetail(item) {
+    setActionError("");
+    setDetailItem(item);
+  }
+
+  async function decide(decision) {
+    if (!detailItem) return;
+    setBusy(true);
+    setActionError("");
+    try {
+      const response = await fetch(`/api/ot/${detailItem.id}/decision`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setActionError(payload.error || "ไม่สามารถบันทึกผลการพิจารณาได้");
+        return;
+      }
+      setDetailItem((current) => current ? {
+        ...current,
+        statusCode: payload.item?.statusCode ?? decision,
+        statusName: payload.item?.statusName ?? (decision === "approved" ? "อนุมัติแล้ว" : "ไม่อนุมัติ"),
+      } : current);
+      onUpdated?.();
+    } catch {
+      setActionError("ไม่สามารถเชื่อมต่อกับระบบได้ กรุณาลองใหม่");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelOwn() {
+    if (!detailItem) return;
+    setBusy(true);
+    setActionError("");
+    try {
+      const response = await fetch(`/api/ot/${detailItem.id}`, { method: "DELETE" });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setActionError(payload.error || "ไม่สามารถยกเลิกคำขอได้");
+        return;
+      }
+      setDetailItem((current) => current ? {
+        ...current,
+        statusCode: payload.item?.statusCode ?? "cancelled",
+        statusName: payload.item?.statusName ?? "ยกเลิก",
+      } : current);
+      onUpdated?.();
+    } catch {
+      setActionError("ไม่สามารถเชื่อมต่อกับระบบได้ กรุณาลองใหม่");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const periodLabel = formatPeriodLabel(view, cursorDate, period);
   const previousLabel = view === "daily" ? "วันก่อนหน้า" : view === "weekly" ? "สัปดาห์ก่อนหน้า" : "เดือนก่อนหน้า";
   const nextLabel = view === "daily" ? "วันถัดไป" : view === "weekly" ? "สัปดาห์ถัดไป" : "เดือนถัดไป";
 
   return (
-    <section className="relative min-w-0 rounded-xl border border-border bg-card shadow-sm" aria-labelledby="ot-calendar-heading">
+    <Surface className="relative" aria-labelledby="ot-calendar-heading">
       <Tabs selectedKey={view} onSelectionChange={changeView}>
         <div className="relative z-10 flex flex-col gap-3 border-b border-border px-4 py-4 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
@@ -425,8 +508,8 @@ export function OtCalendarView({ refreshKey = 0, eyebrow = "ตารางเ�
               />
             </div>
           ) : view === "weekly" ? (
-            <OtWeekGrid dates={dates} itemsByDate={itemsByDate} loading={loading} />
-          ) : <OtAgenda dates={dates} itemsByDate={itemsByDate} loading={loading} />}
+            <OtWeekGrid dates={dates} itemsByDate={itemsByDate} loading={loading} onOpen={openDetail} />
+          ) : <OtAgenda dates={dates} itemsByDate={itemsByDate} loading={loading} onOpen={openDetail} />}
           {loading ? <p role="status" className="px-4 pb-4 text-xs leading-5 text-muted-foreground">กำลังโหลดข้อมูล...</p> : null}
         </TabPanel>
       </Tabs>
@@ -439,18 +522,64 @@ export function OtCalendarView({ refreshKey = 0, eyebrow = "ตารางเ�
       >
         <div className="space-y-3">
           {selectedItems.map((item) => (
-            <div className="rounded-lg border border-border p-3" key={item.id}>
-              <div className="flex items-center justify-between gap-2">
-                <strong className="text-xs font-medium leading-5 text-foreground">{item.employeeName}</strong>
-                <Chip variant="caption" color={statusColor(item.statusCode)}>{item.statusName}</Chip>
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => { setSelectedDate(null); openDetail(item); }}
+              className="flex w-full items-start gap-2 rounded-lg border border-border p-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <strong className="text-xs font-medium leading-5 text-foreground">{item.employeeName}</strong>
+                  <Chip variant="caption" color={statusColor(item.statusCode)}>{item.statusName}</Chip>
+                </div>
+                <p className="mt-1 text-xs leading-4 text-muted-foreground">{item.startTime} – {item.endTime} · {item.durationHours} ชม.</p>
+                <p className="mt-1 text-xs leading-4 text-muted-foreground">{item.reason}</p>
               </div>
-              <p className="mt-1 text-xs leading-4 text-muted-foreground">{item.startTime} – {item.endTime} · {item.durationHours} ชม.</p>
-              <p className="mt-1 text-xs leading-4 text-muted-foreground">{item.reason}</p>
-            </div>
+              <RiArrowRightSLine className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </button>
           ))}
         </div>
       </HrmDialog>
-    </section>
+
+      <HrmDialog
+        open={Boolean(detailItem)}
+        onClose={() => setDetailItem(null)}
+        size="sm"
+        title="รายละเอียด OT"
+        description={detailItem ? `${detailItem.employeeName} · ${detailItem.date}` : undefined}
+        footer={(
+          <>
+            {detailItem?.statusCode === "pending" && canManageOwn && detailItem.employeeId === employeeId ? (
+              <Button type="button" variant="danger" disabled={busy} onClick={cancelOwn}>ยกเลิกคำขอ</Button>
+            ) : null}
+            <Button type="button" variant="secondary" onClick={() => setDetailItem(null)}>ปิด</Button>
+          </>
+        )}
+      >
+        {detailItem ? (
+          <div className="mt-3 space-y-3">
+            <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-2">
+              <div><dt className="text-xs text-muted-foreground">วันที่</dt><dd className="mt-0.5 font-medium text-foreground">{detailItem.date}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">เวลา</dt><dd className="mt-0.5 font-medium tabular-nums text-foreground">{detailItem.startTime} – {detailItem.endTime}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">ระยะเวลา</dt><dd className="mt-0.5 font-medium text-foreground">{detailItem.durationHours} ชม.</dd></div>
+              <div><dt className="text-xs text-muted-foreground">สถานะ</dt><dd className="mt-0.5"><Chip variant="caption" color={statusColor(detailItem.statusCode)}>{detailItem.statusName}</Chip></dd></div>
+              <div className="sm:col-span-2"><dt className="text-xs text-muted-foreground">รายละเอียดงาน</dt><dd className="mt-0.5 whitespace-pre-wrap text-foreground">{detailItem.reason || "ไม่ได้ระบุรายละเอียด"}</dd></div>
+            </dl>
+            {actionError ? <p role="alert" className="rounded-md border border-status-danger/30 bg-status-danger/10 px-3 py-2 text-xs text-status-danger">{actionError}</p> : null}
+            {canApprove && detailItem.statusCode === "pending" ? (
+              <div className="grid grid-cols-2 gap-2 border-t border-border pt-3">
+                <Button type="button" leadingIcon={RiCheckLine} disabled={busy} onClick={() => decide("approved")}>อนุมัติ</Button>
+                <Button type="button" variant="outline" leadingIcon={RiCloseLine} disabled={busy} onClick={() => decide("rejected")}>ไม่อนุมัติ</Button>
+              </div>
+            ) : null}
+            {canManageOwn && detailItem.employeeId === employeeId && detailItem.statusCode === "pending" ? (
+              <Button type="button" variant="outline" leadingIcon={RiEditLine} className="w-full" onClick={() => { onEdit?.(detailItem); setDetailItem(null); }}>แก้ไขคำขอ</Button>
+            ) : null}
+          </div>
+        ) : null}
+      </HrmDialog>
+    </Surface>
   );
 }
 

@@ -4,10 +4,54 @@ import { useEffect, useState } from "react";
 import { RiCheckLine, RiEyeLine, RiLock2Line, RiLockUnlockLine } from "@remixicon/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { EmptyState, SkeletonRows, Surface } from "@/components/hrm/common";
 import { cn } from "@/lib/utils";
 import { formatMoney, formatThaiDate, toBuddhistYear } from "./payrollFormat";
+
+function PeriodActions({ period, canOperate, busy, onSelectPeriod, onClosePeriodForMonth, onReopenPeriodForMonth }) {
+  const isClosed = period.status === "closed";
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <Button
+        type="button"
+        size="xs"
+        variant="outline"
+        leadingIcon={RiEyeLine}
+        onClick={() => onSelectPeriod?.(period.month)}
+        className="h-8 px-2 text-xs"
+      >
+        ดู
+      </Button>
+      {canOperate && !isClosed ? (
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          leadingIcon={RiLock2Line}
+          disabled={busy}
+          onClick={() => onClosePeriodForMonth?.(period.month)}
+          className="h-8 px-2 text-xs text-status-danger hover:bg-status-danger/10 hover:text-status-danger"
+        >
+          ปิดงวด
+        </Button>
+      ) : null}
+      {canOperate && isClosed && period.workflowStatus === "locked" ? (
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          leadingIcon={RiLockUnlockLine}
+          disabled={busy}
+          onClick={() => onReopenPeriodForMonth?.(period.month)}
+          className="h-8 px-2 text-xs text-muted-foreground"
+        >
+          ปลดล็อก
+        </Button>
+      ) : null}
+    </div>
+  );
+}
 
 export function PayrollPeriodsTab({
   year,
@@ -54,10 +98,10 @@ export function PayrollPeriodsTab({
   }, [year, refreshToken]);
 
   return (
-    <Card className="min-w-0 overflow-hidden">
+    <Surface variant="panel" className="min-w-0 overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5">
         <div>
-          <h2 className="text-base font-semibold text-foreground">
+          <h2 className="text-lg font-medium text-foreground">
             ตารางงวดการจ่ายเงินเดือน — ปี พ.ศ. {toBuddhistYear(year)}
           </h2>
           <p className="text-xs text-muted-foreground">
@@ -72,7 +116,8 @@ export function PayrollPeriodsTab({
         </p>
       ) : null}
 
-      <Table>
+      <div className="hidden md:block">
+      <Table className="[&_td]:py-3.5 [&_th]:py-3">
         <TableHeader>
           <TableRow>
             <TableHead>จัดการ</TableHead>
@@ -113,44 +158,14 @@ export function PayrollPeriodsTab({
                   className={cn(isSelected && "bg-primary/5")}
                 >
                   <TableCell>
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="outline"
-                        leadingIcon={RiEyeLine}
-                        onClick={() => onSelectPeriod?.(period.month)}
-                        className="h-7 px-2 text-xs"
-                      >
-                        ดู
-                      </Button>
-                      {canOperate && !isClosed ? (
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="ghost"
-                          leadingIcon={RiLock2Line}
-                          disabled={busy}
-                          onClick={() => onClosePeriodForMonth?.(period.month)}
-                          className="h-7 px-2 text-xs text-status-danger hover:bg-status-danger/10 hover:text-status-danger"
-                        >
-                          ปิดงวด
-                        </Button>
-                      ) : null}
-                      {canOperate && isClosed && period.workflowStatus === "locked" ? (
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="ghost"
-                          leadingIcon={RiLockUnlockLine}
-                          disabled={busy}
-                          onClick={() => onReopenPeriodForMonth?.(period.month)}
-                          className="h-7 px-2 text-xs text-muted-foreground"
-                        >
-                          ปลดล็อก
-                        </Button>
-                      ) : null}
-                    </div>
+                    <PeriodActions
+                      period={period}
+                      canOperate={canOperate}
+                      busy={busy}
+                      onSelectPeriod={onSelectPeriod}
+                      onClosePeriodForMonth={onClosePeriodForMonth}
+                      onReopenPeriodForMonth={onReopenPeriodForMonth}
+                    />
                   </TableCell>
                   <td className="px-3 py-2 font-mono text-xs font-medium tabular-nums text-foreground">
                     {period.periodCode}
@@ -182,6 +197,45 @@ export function PayrollPeriodsTab({
           )}
         </TableBody>
       </Table>
-    </Card>
+      </div>
+
+      <div className="grid gap-2 p-3 md:hidden">
+        {loading ? <SkeletonRows rows={3} /> : periods.length === 0 ? <EmptyState title="ไม่พบข้อมูลงวดเงินเดือน" /> : periods.map((period) => {
+          const isSelected = String(period.month) === String(currentMonth);
+          const isClosed = period.status === "closed";
+          return (
+            <Surface key={period.periodCode} padded="sm" className={cn(isSelected && "border-primary/40 bg-primary/5")}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-mono text-xs font-medium tabular-nums text-foreground">
+                    {period.periodCode}
+                    {isSelected ? <span className="ml-1.5 font-sans text-primary">· กำลังดู</span> : null}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{period.groupName}</p>
+                </div>
+                <Badge color={isClosed ? "danger" : "success"} variant="caption">{isClosed ? "ปิดงวด" : "เปิด"}</Badge>
+              </div>
+              <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                <div><dt className="text-muted-foreground">ช่วงงวด</dt><dd className="tabular-nums">{formatThaiDate(period.periodStart)} – {formatThaiDate(period.periodEnd)}</dd></div>
+                <div><dt className="text-muted-foreground">วันที่จ่าย</dt><dd className="tabular-nums">{formatThaiDate(period.payDate)}</dd></div>
+                <div><dt className="text-muted-foreground">ตัดลา/ขาด/สาย</dt><dd className="tabular-nums">{formatThaiDate(period.leaveCutoffDate)}</dd></div>
+                <div><dt className="text-muted-foreground">ตัด OT</dt><dd className="tabular-nums">{formatThaiDate(period.otCutoffDate)}</dd></div>
+                <div className="col-span-2"><dt className="text-muted-foreground">ยอดจ่ายสุทธิ (ปิดงวด)</dt><dd className="font-medium tabular-nums">{period.netTotal != null ? formatMoney(period.netTotal) : "—"}</dd></div>
+              </dl>
+              <div className="mt-2 border-t border-border pt-2">
+                <PeriodActions
+                  period={period}
+                  canOperate={canOperate}
+                  busy={busy}
+                  onSelectPeriod={onSelectPeriod}
+                  onClosePeriodForMonth={onClosePeriodForMonth}
+                  onReopenPeriodForMonth={onReopenPeriodForMonth}
+                />
+              </div>
+            </Surface>
+          );
+        })}
+      </div>
+    </Surface>
   );
 }

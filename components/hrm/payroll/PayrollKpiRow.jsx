@@ -7,26 +7,8 @@ import {
   RiMoneyDollarCircleLine,
   RiTeamLine,
 } from "@remixicon/react";
-import { Card } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { MetricStrip } from "@/components/hrm/common";
 import { formatCompactBaht, formatThaiDate } from "./payrollFormat";
-
-function KpiIcon({ icon: Icon, tone }) {
-  return (
-    <span
-      className={cn(
-        "grid size-7 shrink-0 place-items-center rounded-md",
-        tone === "info" && "bg-status-info/10 text-status-info",
-        tone === "success" && "bg-status-success/10 text-status-success",
-        tone === "warning" && "bg-status-warning/10 text-status-warning",
-        tone === "danger" && "bg-status-danger/10 text-status-danger",
-        tone === "neutral" && "bg-muted text-muted-foreground",
-      )}
-    >
-      <Icon className="size-4" aria-hidden="true" />
-    </span>
-  );
-}
 
 export function PayrollKpiRow({ payroll, loading = false, onlyNeedsReview = false, onToggleReviewFilter }) {
   const summary = payroll?.summary;
@@ -47,104 +29,62 @@ export function PayrollKpiRow({ payroll, loading = false, onlyNeedsReview = fals
       : "ตรวจสอบครบแล้ว";
 
   return (
-    <section aria-label="สรุปตัวเลขสำคัญประจำงวด" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-      <Card className="p-4">
-        <div className="flex items-start justify-between gap-2">
-          <p className="text-xs font-medium text-muted-foreground">พนักงานในงวด</p>
-          <KpiIcon icon={RiTeamLine} tone="info" />
-        </div>
-        <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
-          {loading ? "—" : employeeCount.toLocaleString("th-TH")}
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {loading ? "กำลังคำนวณ…" : `เข้าใหม่ ${newHireCount} · ออก ${offboardedCount}`}
-        </p>
-      </Card>
-
-      <Card className="p-4">
-        <div className="flex items-start justify-between gap-2">
-          <p className="text-xs font-medium text-muted-foreground">รวมเงินได้ (Gross)</p>
-          <KpiIcon icon={RiMoneyDollarCircleLine} tone="success" />
-        </div>
-        <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
-          {loading ? "—" : formatCompactBaht(summary?.grossTotal ?? 0)}
-        </p>
-        <p
-          className={cn(
-            "mt-1 text-xs",
-            summary?.grossChangePercent != null && summary.grossChangePercent > 0
-              ? "text-status-success"
-              : summary?.grossChangePercent != null && summary.grossChangePercent < 0
-                ? "text-status-danger"
-                : "text-muted-foreground",
-          )}
-        >
-          {loading ? "…" : grossSubtext}
-        </p>
-      </Card>
-
-      <Card className="p-4">
-        <div className="flex items-start justify-between gap-2">
-          <p className="text-xs font-medium text-muted-foreground">ภาษี + ประกันสังคม</p>
-          <KpiIcon icon={RiGovernmentLine} tone="neutral" />
-        </div>
-        <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
-          {loading ? "—" : formatCompactBaht(summary?.taxAndSsoTotal ?? 0)}
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-          {loading ? "…" : `นายจ้างสมทบ ปกส. ${formatCompactBaht(summary?.employerSocialSecurityTotal ?? 0)}`}
-        </p>
-      </Card>
-
-      <Card className="p-4">
-        <div className="flex items-start justify-between gap-2">
-          <p className="text-xs font-medium text-muted-foreground">จ่ายสุทธิ (Net)</p>
-          <KpiIcon icon={RiBankLine} tone="info" />
-        </div>
-        <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
-          {loading ? "—" : formatCompactBaht(summary?.netTotal ?? 0)}
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-          {loading
+    <MetricStrip
+      label="สรุปตัวเลขสำคัญประจำงวด"
+      size="lg"
+      items={[
+        {
+          icon: RiTeamLine,
+          tone: "info",
+          label: "พนักงานในงวด",
+          value: loading ? "—" : employeeCount.toLocaleString("th-TH"),
+          hint: loading ? "กำลังคำนวณ…" : `เข้าใหม่ ${newHireCount} · ออก ${offboardedCount}`,
+        },
+        {
+          icon: RiMoneyDollarCircleLine,
+          tone: "success",
+          label: "รวมเงินได้ (Gross)",
+          value: loading ? "—" : formatCompactBaht(summary?.grossTotal ?? 0),
+          hint: loading ? "…" : grossSubtext,
+          hintClassName: summary?.grossChangePercent != null && summary.grossChangePercent > 0
+            ? "text-status-success"
+            : summary?.grossChangePercent != null && summary.grossChangePercent < 0
+              ? "text-status-danger"
+              : undefined,
+        },
+        {
+          icon: RiGovernmentLine,
+          tone: "neutral",
+          label: "ภาษี + ประกันสังคม",
+          value: loading ? "—" : formatCompactBaht(summary?.taxAndSsoTotal ?? 0),
+          hint: loading ? "…" : `นายจ้างสมทบ ปกส. ${formatCompactBaht(summary?.employerSocialSecurityTotal ?? 0)}`,
+        },
+        {
+          icon: RiBankLine,
+          tone: "info",
+          label: "จ่ายสุทธิ (Net)",
+          value: loading ? "—" : formatCompactBaht(summary?.netTotal ?? 0),
+          hint: loading
             ? "…"
             : (summary?.cashNetTotal ?? 0) > 0
               ? `โอน Payroll ${formatCompactBaht(summary.directPayrollTotal)} · เงินสด ${formatCompactBaht(summary.cashNetTotal)}`
-              : `โอน ${formatThaiDate(payroll?.payDate)}`}
-        </p>
-      </Card>
-
-      <button
-        type="button"
-        onClick={onToggleReviewFilter}
-        aria-pressed={onlyNeedsReview}
-        className={cn(
-          "rounded-lg border border-border bg-card p-4 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          onlyNeedsReview && "border-primary ring-2 ring-primary/30",
-        )}
-      >
-        <div className="flex items-start justify-between gap-2">
-          <p className="text-xs font-medium text-muted-foreground">รายการต้องตรวจสอบ</p>
-          <KpiIcon
-            icon={RiAlertLine}
-            tone={blockingCount > 0 ? "danger" : reviewCount > 0 ? "warning" : "success"}
-          />
-        </div>
-        <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
-          {loading ? "—" : reviewCount.toLocaleString("th-TH")}
-        </p>
-        <p
-          className={cn(
-            "mt-1 text-xs",
-            blockingCount > 0
-              ? "text-status-danger"
-              : reviewCount > 0
-                ? "text-status-warning"
-                : "text-status-success",
-          )}
-        >
-          {loading ? "…" : reviewSubtext}
-        </p>
-      </button>
-    </section>
+              : `โอน ${formatThaiDate(payroll?.payDate)}`,
+        },
+        {
+          icon: RiAlertLine,
+          tone: blockingCount > 0 ? "danger" : reviewCount > 0 ? "warning" : "success",
+          label: "รายการต้องตรวจสอบ",
+          value: loading ? "—" : reviewCount.toLocaleString("th-TH"),
+          hint: loading ? "…" : reviewSubtext,
+          hintClassName: blockingCount > 0
+            ? "text-status-danger"
+            : reviewCount > 0
+              ? "text-status-warning"
+              : "text-status-success",
+          onClick: onToggleReviewFilter,
+          active: onlyNeedsReview,
+        },
+      ]}
+    />
   );
 }

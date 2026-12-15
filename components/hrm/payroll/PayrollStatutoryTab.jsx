@@ -12,11 +12,11 @@ import {
 } from "@remixicon/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectItem } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { formatMoney, getFullMonthLabel, toBuddhistYear } from "./payrollFormat";
+import { Surface } from "@/components/hrm/common";
 
 const REPORT_GROUPS = [
   {
@@ -182,7 +182,7 @@ export function PayrollStatutoryTab({
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
       {/* Left sidebar matching IMG_2997 */}
-      <Card className="p-3">
+      <Surface variant="panel" className="p-3">
         <nav aria-label="ประเภทรายงานภาษีและประกันสังคม" className="space-y-4">
           {REPORT_GROUPS.map((group) => (
             <div key={group.title} className="space-y-1">
@@ -219,12 +219,12 @@ export function PayrollStatutoryTab({
             </div>
           ))}
         </nav>
-      </Card>
+      </Surface>
 
       {/* Right report configuration & preview panel */}
-      <Card className="space-y-5 p-5">
+      <Surface variant="panel" className="space-y-5 p-5">
         <div className="border-b border-border pb-3">
-          <h2 className="text-base font-semibold text-foreground">{activeReport.label}</h2>
+          <h2 className="text-lg font-medium text-foreground">{activeReport.label}</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">{activeReport.description}</p>
         </div>
 
@@ -441,7 +441,7 @@ export function PayrollStatutoryTab({
             <p className="text-xs text-muted-foreground">บัญชีนี้ไม่มีสิทธิ์ส่งออกรายงานเงินเดือน</p>
           )}
         </div>
-      </Card>
+      </Surface>
     </div>
   );
 }

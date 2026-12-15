@@ -32,7 +32,7 @@ export function Select({ selectedKey, defaultSelectedKey, onSelectionChange, chi
       required={required}
       {...rootProps}
     >
-      <SelectPrimitive.Trigger id={id} aria-label={ariaLabel} aria-labelledby={ariaLabelledBy} aria-required={ariaRequired ?? (required ? "true" : undefined)} disabled={isControlDisabled} className={cx("inline-flex w-full items-center justify-between gap-2 rounded-sm border border-input bg-background outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50", size === "sm" ? "h-9 px-3 text-xs" : "h-10 px-3 py-2 text-sm", className)}>
+      <SelectPrimitive.Trigger id={id} aria-label={ariaLabel} aria-labelledby={ariaLabelledBy} aria-required={ariaRequired ?? (required ? "true" : undefined)} disabled={isControlDisabled} className={cx("inline-flex w-full items-center justify-between gap-2 rounded-md border border-input bg-card outline-none transition-colors hover:border-primary/50 focus:border-primary focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50", size === "sm" ? "h-9 px-3 text-xs" : "h-10 px-3 py-2 text-sm", className)}>
         <SelectPrimitive.Value aria-label={ariaLabel} placeholder={placeholder}>{selected?.props.children}</SelectPrimitive.Value>
         <SelectPrimitive.Icon asChild><RiArrowDownSLine className="size-4 text-muted-foreground" aria-hidden="true" /></SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>

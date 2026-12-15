@@ -1,7 +1,7 @@
 "use client";
 
-import { Card } from "@/components/ui/card";
 import { formatCompactBaht } from "./payrollFormat";
+import { Surface } from "@/components/hrm/common";
 
 const RADIUS = 58;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
@@ -46,9 +46,9 @@ export function PayrollCostDonutCard({ summary, loading = false }) {
     : [];
 
   return (
-    <Card className="p-4">
+    <Surface variant="panel" className="p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-foreground">
+        <h2 className="text-base font-medium text-foreground">
           {useMillions ? "โครงสร้างต้นทุน (ล้านบาท)" : "โครงสร้างต้นทุน (บาท)"}
         </h2>
         <span className="text-xs text-muted-foreground tabular-nums">
@@ -110,6 +110,6 @@ export function PayrollCostDonutCard({ summary, loading = false }) {
           })}
         </ul>
       </div>
-    </Card>
+    </Surface>
   );
 }

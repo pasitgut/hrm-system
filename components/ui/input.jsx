@@ -5,6 +5,7 @@ import { cx } from "@/utils/cx";
 
 export function Input({
   className,
+  inputClassName,
   label,
   leadingIcon: LeadingIcon,
   onChange,
@@ -23,9 +24,10 @@ export function Input({
         <input
           id={id}
           className={cx(
-            "flex h-10 w-full min-w-0 rounded-sm border border-input bg-background px-3 py-2 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 read-only:bg-muted",
+            "flex h-10 w-full min-w-0 rounded-md border border-input bg-card px-3 py-2 text-sm transition-colors placeholder:text-muted-foreground hover:border-primary/50 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive aria-invalid:ring-destructive/30 disabled:cursor-not-allowed disabled:opacity-50 read-only:bg-muted",
             LeadingIcon && "pl-9",
             props.type === "file" && "cursor-pointer file:mr-3 file:rounded-sm file:border-0 file:bg-transparent file:text-sm file:font-medium",
+            inputClassName,
           )}
           readOnly={isReadOnly}
           required={isRequired}

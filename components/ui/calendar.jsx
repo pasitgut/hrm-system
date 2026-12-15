@@ -60,7 +60,7 @@ export function Calendar({
         role="row"
         className={cx(
           "grid grid-cols-7",
-          compact ? "" : "border-b border-border bg-muted text-center text-[11px] font-semibold leading-4 text-muted-foreground",
+          compact ? "" : "border-b border-border bg-muted/70 text-center text-[11px] font-semibold leading-4 text-muted-foreground",
           weekdayRowClassName,
         )}
       >

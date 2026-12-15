@@ -8,34 +8,24 @@ import { Chip } from "@/components/ui/badge";
 import { useHrmRole } from "@/components/hrm/HrmShell";
 import { canManageOwnLeaveRequests, canViewCompanyLeave } from "@/lib/auth/permissions";
 import { HrmDialog } from "@/components/hrm/HrmDialog";
+import { EmptyState, FilterBar, FilterButton, SkeletonRows, Surface } from "@/components/hrm/common";
 import { formatDateRange, formatDays, LEAVE_STATUS_TABS, statusColor } from "@/components/hrm/leave/leaveStatus";
-import { cn } from "@/lib/utils";
 
 function StatusTabs({ selected, counts, onChange }) {
   return (
-    <div className="flex flex-wrap gap-2" role="tablist" aria-label="กรองสถานะการลา">
-      {LEAVE_STATUS_TABS.map((tab) => {
-        const isSelected = selected === tab.key;
-        return (
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isSelected}
-            key={tab.key}
-            onClick={() => onChange(tab.key)}
-            className={cn(
-              "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium leading-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              isSelected ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-          >
-            {tab.label}
-            <span className={cn("rounded-full px-1.5 py-0.5 text-xs font-medium leading-4", isSelected ? "bg-card/20 text-primary-foreground" : "bg-muted text-muted-foreground")}>
-              {counts[tab.key] ?? 0}
-            </span>
-          </button>
-        );
-      })}
-    </div>
+    <FilterBar label="กรองสถานะการลา" tab>
+      {LEAVE_STATUS_TABS.map((tab) => (
+        <FilterButton
+          key={tab.key}
+          tab
+          selected={selected === tab.key}
+          count={counts[tab.key] ?? 0}
+          onClick={() => onChange(tab.key)}
+        >
+          {tab.label}
+        </FilterButton>
+      ))}
+    </FilterBar>
   );
 }
 
@@ -84,7 +74,7 @@ function LeaveRow({ item, showEmployeeColumn, canManage, onEdit, onCancel, onVie
 
 function LeaveCard({ item, showEmployeeColumn, canManage, onEdit, onCancel, onViewAttachment }) {
   return (
-    <article className="rounded-xl border border-border bg-card p-4 shadow-xs">
+    <Surface as="article" padded>
       <div className="flex items-start justify-between gap-3">
         <div>
           <strong className="block text-sm font-medium leading-5 text-foreground">{formatDateRange(item.startOn, item.endOn)}</strong>
@@ -106,7 +96,7 @@ function LeaveCard({ item, showEmployeeColumn, canManage, onEdit, onCancel, onVi
           <RowActions item={item} canManage={canManage} onEdit={onEdit} onCancel={onCancel} />
         </div>
       ) : null}
-    </article>
+    </Surface>
   );
 }
 
@@ -201,7 +191,7 @@ export function LeaveListView({ items: itemsProp, loading: loadingProp = false, 
     <div className="space-y-4">
       <StatusTabs selected={statusFilter} counts={counts} onChange={setStatusFilter} />
       {error ? <p className="text-xs leading-5 text-status-danger">{error}</p> : null}
-      <section className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+      <Surface>
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[820px] text-left">
             <thead className="bg-muted">
@@ -243,9 +233,11 @@ export function LeaveListView({ items: itemsProp, loading: loadingProp = false, 
             />
           ))}
         </div>
-        {!loading && filtered.length === 0 ? <p className="p-10 text-center text-xs leading-5 text-muted-foreground">ไม่พบคำขอลาในหมวดนี้</p> : null}
-        {loading ? <p className="p-10 text-center text-xs leading-5 text-muted-foreground">กำลังโหลดข้อมูล...</p> : null}
-      </section>
+        {!loading && filtered.length === 0 ? (
+          <EmptyState title="ไม่พบคำขอลาในหมวดนี้" description="ลองเลือกตัวกรองสถานะอื่น" />
+        ) : null}
+        {loading ? <SkeletonRows rows={4} className="p-4" /> : null}
+      </Surface>
       <HrmDialog
         open={Boolean(previewItem?.attachmentUrl)}
         onClose={() => setPreviewItem(null)}

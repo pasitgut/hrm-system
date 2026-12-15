@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { HrmDialog } from "@/components/hrm/HrmDialog";
+import { MetricStrip } from "@/components/hrm/common";
 import { useHrmRole } from "@/components/hrm/HrmShell";
 import {
   canManageEmployeeCompensation,
@@ -38,19 +39,6 @@ function formatHourlyMoney(value) {
 
 function formatMultiplier(value) {
   return Number(value).toLocaleString("th-TH", { maximumFractionDigits: 2 }) + "×";
-}
-
-function SummaryCard({ icon: Icon, label, value, helper }) {
-  return (
-    <article className="min-w-0 border-r border-border py-1 pr-3 last:border-r-0 sm:pr-4">
-      <div className="flex items-center gap-1.5">
-        <Icon className="size-4 text-muted-foreground" aria-hidden />
-        <span className="text-xs leading-4 text-muted-foreground">{label}</span>
-      </div>
-      <strong className="mt-2 block text-lg font-semibold tracking-tight leading-6 text-foreground">{value}</strong>
-      {helper ? <span className="mt-1 block text-[11px] leading-4 text-muted-foreground">{helper}</span> : null}
-    </article>
-  );
 }
 
 function MonthNav({ month, onChange }) {
@@ -77,11 +65,14 @@ function IndividualSummary({ month, onMonthChange, summary, loading, error, back
       ) : !summary ? (
         !error ? <p className="text-xs leading-5 text-muted-foreground">ไม่พบข้อมูลสรุป OT ในงวดนี้</p> : null
       ) : (
-        <div className="grid grid-cols-1 gap-x-4 gap-y-3 border-y border-border py-3 sm:grid-cols-3">
-          <SummaryCard icon={RiCheckboxCircleLine} label="ชั่วโมงที่อนุมัติแล้ว" value={`${summary.totalApprovedHours} ชม.`} helper={`${summary.byStatus.approved} รายการ`} />
-          <SummaryCard icon={RiClockwise2Line} label="ชั่วโมงรอดำเนินการ" value={`${summary.totalPendingHours} ชม.`} helper={`${summary.byStatus.pending} รายการ`} />
-          <SummaryCard icon={RiCloseCircleLine} label="ชั่วโมงที่ไม่อนุมัติ" value={`${summary.totalRejectedHours} ชม.`} helper={`${summary.byStatus.rejected} รายการ`} />
-        </div>
+        <MetricStrip
+          label="สรุปชั่วโมง OT ของฉัน"
+          items={[
+            { icon: RiCheckboxCircleLine, tone: "success", label: "ชั่วโมงที่อนุมัติแล้ว", value: `${summary.totalApprovedHours} ชม.`, hint: `${summary.byStatus.approved} รายการ` },
+            { icon: RiClockwise2Line, tone: "warning", label: "ชั่วโมงรอดำเนินการ", value: `${summary.totalPendingHours} ชม.`, hint: `${summary.byStatus.pending} รายการ` },
+            { icon: RiCloseCircleLine, tone: "danger", label: "ชั่วโมงที่ไม่อนุมัติ", value: `${summary.totalRejectedHours} ชม.`, hint: `${summary.byStatus.rejected} รายการ` },
+          ]}
+        />
       )}
     </div>
   );
@@ -217,19 +208,21 @@ export function OtSummaryView({ refreshKey = 0, mode = undefined }) {
         </div>
       ) : null}
       {companySummary ? (
-        <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-y border-border py-3 sm:grid-cols-4">
-          <SummaryCard icon={RiCheckboxCircleLine} label="ชั่วโมง OT ที่อนุมัติ" value={String(companySummary.totalApprovedHours) + " ชม."} />
-          <SummaryCard icon={RiClockwise2Line} label="ชั่วโมง OT ที่รอจัดการ" value={String(companySummary.totalPendingHours) + " ชม."} />
-          {canViewCompensation ? (
-            <SummaryCard
-              icon={RiMoneyDollarCircleLine}
-              label={isExecutiveMode ? "ยอดงบประมาณ OT ที่อนุมัติ" : "ยอด OT ที่ต้องจ่าย"}
-              value={companySummary.totalApprovedPay == null ? "ข้อมูลไม่ครบ" : formatMoney(companySummary.totalApprovedPay)}
-              helper={companySummary.missingPayInfoCount ? "ข้อมูลเงินเดือน/ประเภทวันยังไม่ครบ " + companySummary.missingPayInfoCount + " คน" : "เฉพาะรายการที่อนุมัติแล้ว"}
-            />
-          ) : null}
-          <SummaryCard icon={RiFileList3Line} label="จำนวนคำขอในงวด" value={String(companySummary.requestCount) + " รายการ"} />
-        </div>
+        <MetricStrip
+          label="สรุป OT ทั้งบริษัท"
+          items={[
+            { icon: RiCheckboxCircleLine, tone: "success", label: "ชั่วโมง OT ที่อนุมัติ", value: String(companySummary.totalApprovedHours) + " ชม." },
+            { icon: RiClockwise2Line, tone: "warning", label: "ชั่วโมง OT ที่รอจัดการ", value: String(companySummary.totalPendingHours) + " ชม." },
+            ...(canViewCompensation ? [{
+              icon: RiMoneyDollarCircleLine,
+              tone: "info",
+              label: isExecutiveMode ? "ยอดงบประมาณ OT ที่อนุมัติ" : "ยอด OT ที่ต้องจ่าย",
+              value: companySummary.totalApprovedPay == null ? "ข้อมูลไม่ครบ" : formatMoney(companySummary.totalApprovedPay),
+              hint: companySummary.missingPayInfoCount ? "ข้อมูลเงินเดือน/ประเภทวันยังไม่ครบ " + companySummary.missingPayInfoCount + " คน" : "เฉพาะรายการที่อนุมัติแล้ว",
+            }] : []),
+            { icon: RiFileList3Line, tone: "neutral", label: "จำนวนคำขอในงวด", value: String(companySummary.requestCount) + " รายการ" },
+          ]}
+        />
       ) : null}
       <section className="overflow-hidden border-y border-border bg-card">
         <div className="hidden overflow-x-auto md:block">

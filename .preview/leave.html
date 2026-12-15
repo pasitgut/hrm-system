@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HRM leave redesign preview</title>
+    <link rel="stylesheet" href="./preview.compiled.css" />
+    <script>
+      if (location.hash === "#dark") document.documentElement.classList.add("dark");
+    </script>
+    <style>
+      svg.ico { width: 1rem; height: 1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+      svg.ico-lg { width: 1.25rem; height: 1.25rem; }
+    </style>
+  </head>
+  <body class="min-h-dvh bg-background text-foreground antialiased">
+    <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+      <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.4a6.5 6.5 0 0 1 3.5 5.6"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+      <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></symbol>
+      <symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18"/><circle cx="16" cy="15" r="1.4"/></symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+      <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+      <symbol id="i-logout" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 8l-4 4 4 4M6 12h10"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 11l5 5 5-5M4 21h16"/></symbol>
+      <symbol id="i-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+      <symbol id="i-right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+    </svg>
+
+    <div class="min-h-dvh bg-background">
+      <!-- Sidebar -->
+      <aside class="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-border bg-sidebar px-2 py-4 lg:flex">
+        <a href="#" class="mb-6 flex min-h-10 items-center gap-3 rounded-md px-2">
+          <span class="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground">
+            <svg class="ico"><use href="#i-user"/></svg>
+          </span>
+          <span class="min-w-0">
+            <strong class="block truncate text-sm font-semibold">HRM</strong>
+            <span class="block truncate text-[11px] leading-4 text-muted-foreground">จัดการงานบุคคล</span>
+          </span>
+        </a>
+
+        <div class="min-h-0 flex-1 overflow-y-auto">
+          <nav aria-label="เมนูหลัก">
+            <section class="mb-5">
+              <h2 class="px-3 pb-1 text-[11px] font-semibold leading-5 tracking-wide text-muted-foreground">ภาพรวม</h2>
+              <div class="space-y-0.5">
+                <a href="#" class="flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"><svg class="ico"><use href="#i-grid"/></svg>ภาพรวม</a>
+                <a href="#" class="flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"><svg class="ico"><use href="#i-user"/></svg>โปรไฟล์ของฉัน</a>
+              </div>
+            </section>
+
+            <section class="mb-5">
+              <h2 class="px-3 pb-1 text-[11px] font-semibold leading-5 tracking-wide text-muted-foreground">การทำงาน</h2>
+              <div class="space-y-0.5">
+                <a href="#" class="flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"><svg class="ico"><use href="#i-users"/></svg>พนักงาน</a>
+                <a href="#" class="flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"><svg class="ico"><use href="#i-file"/></svg>เอกสาร</a>
+                <a href="#" class="flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"><svg class="ico"><use href="#i-check"/></svg>ติดตามงาน</a>
+                <a href="#" class="flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"><svg class="ico"><use href="#i-clock"/></svg>ทำงานล่วงเวลา</a>
+                <a href="#" aria-current="page" class="flex min-h-10 items-center gap-3 rounded-md bg-primary/10 px-3 py-2 text-sm font-semibold text-primary"><svg class="ico"><use href="#i-calendar"/></svg>วันลา</a>
+                <a href="#" class="flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"><svg class="ico"><use href="#i-archive"/></svg>ทรัพย์สิน</a>
+                <a href="#" class="flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"><svg class="ico"><use href="#i-shield"/></svg>รออนุมัติ</a>
+              </div>
+            </section>
+
+            <section class="mb-5">
+              <h2 class="px-3 pb-1 text-[11px] font-semibold leading-5 tracking-wide text-muted-foreground">ข้อมูลและรายงาน</h2>
+              <div class="space-y-0.5">
+                <a href="#" class="flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"><svg class="ico"><use href="#i-wallet"/></svg>เงินเดือน</a>
+                <a href="#" class="flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"><svg class="ico"><use href="#i-chart"/></svg>รายงาน</a>
+              </div>
+            </section>
+
+            <section>
+              <h2 class="px-3 pb-1 text-[11px] font-semibold leading-5 tracking-wide text-muted-foreground">ระบบ</h2>
+              <div class="space-y-0.5">
+                <a href="#" class="flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"><svg class="ico"><use href="#i-settings"/></svg>ตั้งค่า</a>
+                <a href="#" class="flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"><svg class="ico"><use href="#i-shield"/></svg>สิทธิ์การเข้าถึง</a>
+              </div>
+            </section>
+          </nav>
+        </div>
+
+        <a href="#" class="mt-4 flex min-h-10 items-center gap-2 rounded-md border-t border-border px-2 pt-3 hover:bg-muted">
+          <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-[11px] font-semibold text-muted-foreground">สว</span>
+          <span class="min-w-0">
+            <strong class="block truncate text-xs font-medium text-foreground">สมชาย วงศ์ไทย</strong>
+            <span class="block truncate text-[11px] leading-4 text-muted-foreground">ผู้ดูแลระบบ · 1001</span>
+          </span>
+        </a>
+      </aside>
+
+      <div class="min-h-dvh lg:pl-60">
+        <!-- Header -->
+        <header class="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background px-4 sm:px-6">
+          <button class="inline-flex size-10 items-center justify-center rounded-md text-foreground hover:bg-secondary lg:hidden" aria-label="เปิดเมนูหลัก"><svg class="ico"><use href="#i-menu"/></svg></button>
+          <button class="hidden size-10 items-center justify-center rounded-md text-foreground hover:bg-secondary lg:inline-flex" aria-label="ย่อเมนูด้านข้าง"><svg class="ico"><use href="#i-left"/></svg></button>
+          <div class="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <span class="hidden max-w-48 truncate px-1.5 py-1 text-xs text-muted-foreground sm:inline">สมชาย วงศ์ไทย</span>
+            <button class="inline-flex size-10 items-center justify-center rounded-md text-foreground hover:bg-secondary" aria-label="ใช้ธีมมืด"><svg class="ico"><use href="#i-moon"/></svg></button>
+            <button class="inline-flex size-10 items-center justify-center rounded-md text-foreground hover:bg-secondary" aria-label="ออกจากระบบ"><svg class="ico"><use href="#i-logout"/></svg></button>
+          </div>
+        </header>
+
+        <main id="main-content" class="mx-auto w-full max-w-screen-2xl min-w-0 px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7">
+          <div class="hrm-page">
+            <header class="hrm-page-header">
+              <div class="min-w-0">
+                <h1 class="hrm-page-title">การลา</h1>
+                <p class="hrm-page-description">ตรวจสอบสิทธิ์ ยื่นคำขอ และติดตามการลาของคุณและทีม</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button class="inline-flex h-10 items-center gap-2 rounded-md border border-input bg-card px-4 text-sm font-medium hover:bg-secondary">ตั้งค่าโควตา</button>
+                <button class="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"><svg class="ico"><use href="#i-plus"/></svg>ยื่นคำขอลา</button>
+              </div>
+            </header>
+
+            <div role="status" class="flex items-start justify-between gap-3 rounded-md border border-status-success/30 bg-status-success/10 px-4 py-3 text-xs font-medium leading-5 text-status-success">
+              <span>ส่งคำขอลาเรียบร้อยแล้ว รอการอนุมัติ</span>
+              <button class="inline-flex h-9 items-center rounded-md px-2 text-xs font-medium hover:bg-black/5">ปิด</button>
+            </div>
+
+            <section aria-labelledby="leave-balance-heading" class="min-w-0">
+              <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
+                <div class="flex min-w-0 items-start gap-2">
+                  <div class="min-w-0">
+                    <h2 id="leave-balance-heading" class="hrm-section-title">สิทธิ์วันลาคงเหลือของฉัน</h2>
+                    <p class="hrm-section-description">โควต้าประจำปี</p>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2"><span class="text-xs text-muted-foreground">ปี 2569</span><button class="inline-flex h-10 items-center rounded-md border border-input bg-card px-3 text-xs font-medium hover:bg-secondary">ตั้งค่าโควตา</button></div>
+              </div>
+              <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <article class="min-w-0 rounded-xl border border-border bg-card p-4">
+                  <div class="flex items-center justify-between gap-2"><div class="flex items-center gap-2"><span class="size-2.5 rounded-full bg-status-success" aria-hidden="true"></span><h3 class="text-sm font-medium leading-5">ลาพักร้อน</h3></div><span class="inline-flex w-fit items-center rounded-sm border border-transparent bg-muted px-1.5 py-0.5 text-xs font-medium leading-4 text-muted-foreground">8 วัน</span></div>
+                  <div class="mt-4 flex items-baseline gap-2"><strong class="text-xl font-semibold tracking-tight">8</strong><span class="text-xs text-muted-foreground">วันคงเหลือ</span></div>
+                  <p class="mt-1 text-xs leading-5 text-muted-foreground">ใช้ไป 4 จาก 12 วัน</p>
+                  <div class="mt-3 h-1 overflow-hidden rounded-sm bg-muted" role="meter" aria-label="ใช้สิทธิ์ลาพักร้อนไป 33%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="33"><div class="h-full bg-status-success" style="width: 33%"></div></div>
+                </article>
+                <article class="min-w-0 rounded-xl border border-border bg-card p-4">
+                  <div class="flex items-center justify-between gap-2"><div class="flex items-center gap-2"><span class="size-2.5 rounded-full bg-status-warning" aria-hidden="true"></span><h3 class="text-sm font-medium leading-5">ลาป่วย</h3></div><span class="inline-flex w-fit items-center rounded-sm border border-transparent bg-muted px-1.5 py-0.5 text-xs font-medium leading-4 text-muted-foreground">12 วัน</span></div>
+                  <div class="mt-4 flex items-baseline gap-2"><strong class="text-xl font-semibold tracking-tight">12</strong><span class="text-xs text-muted-foreground">วันคงเหลือ</span></div>
+                  <p class="mt-1 text-xs leading-5 text-muted-foreground">ใช้ไป 18 จาก 30 วัน</p>
+                  <div class="mt-3 h-1 overflow-hidden rounded-sm bg-muted" role="meter" aria-label="ใช้สิทธิ์ลาป่วยไป 60%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60"><div class="h-full bg-status-warning" style="width: 60%"></div></div>
+                </article>
+                <article class="min-w-0 rounded-xl border border-border bg-card p-4">
+                  <div class="flex items-center justify-between gap-2"><div class="flex items-center gap-2"><span class="size-2.5 rounded-full bg-status-info" aria-hidden="true"></span><h3 class="text-sm font-medium leading-5">ลากิจ</h3></div><span class="inline-flex w-fit items-center rounded-sm border border-transparent bg-muted px-1.5 py-0.5 text-xs font-medium leading-4 text-muted-foreground">3 วัน</span></div>
+                  <div class="mt-4 flex items-baseline gap-2"><strong class="text-xl font-semibold tracking-tight">3</strong><span class="text-xs text-muted-foreground">วันคงเหลือ</span></div>
+                  <p class="mt-1 text-xs leading-5 text-muted-foreground">ใช้ไป 3 จาก 6 วัน</p>
+                  <div class="mt-3 h-1 overflow-hidden rounded-sm bg-muted" role="meter" aria-label="ใช้สิทธิ์ลากิจไป 50%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><div class="h-full bg-status-info" style="width: 50%"></div></div>
+                </article>
+                <article class="min-w-0 rounded-xl border border-border bg-card p-4">
+                  <div class="flex items-center justify-between gap-2"><div class="flex items-center gap-2"><span class="size-2.5 rounded-full bg-status-danger" aria-hidden="true"></span><h3 class="text-sm font-medium leading-5">ลาคลอด</h3></div><span class="inline-flex w-fit items-center rounded-sm border border-transparent bg-muted px-1.5 py-0.5 text-xs font-medium leading-4 text-muted-foreground">98 วัน</span></div>
+                  <div class="mt-4 flex items-baseline gap-2"><strong class="text-xl font-semibold tracking-tight">98</strong><span class="text-xs text-muted-foreground">วันคงเหลือ</span></div>
+                  <p class="mt-1 text-xs leading-5 text-muted-foreground">ยังไม่ได้ใช้สิทธิ์</p>
+                  <div class="mt-3 h-1 overflow-hidden rounded-sm bg-muted" role="meter" aria-label="ใช้สิทธิ์ลาคลอดไป 0%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="h-full bg-status-danger" style="width: 0%"></div></div>
+                </article>
+              </div>
+            </section>
+
+            <section class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(360px,0.95fr)]">
+              <section class="min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-card" aria-labelledby="leave-calendar-heading">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
+                  <div><h2 id="leave-calendar-heading" class="text-lg font-medium leading-6">ปฏิทินวันลาของฉัน</h2><p class="mt-1 text-xs leading-5 text-muted-foreground">แสดงรายการที่อนุมัติแล้วและกำลังรออนุมัติ</p></div>
+                  <div class="flex items-center gap-2"><button class="inline-flex size-10 items-center justify-center rounded-md border border-input bg-card hover:bg-secondary" aria-label="เดือนก่อนหน้า"><svg class="ico"><use href="#i-left"/></svg></button><span class="min-w-32 text-center text-sm font-semibold">ธันวาคม 2569</span><button class="inline-flex size-10 items-center justify-center rounded-md border border-input bg-card hover:bg-secondary" aria-label="เดือนถัดไป"><svg class="ico"><use href="#i-right"/></svg></button></div>
+                </div>
+                <div class="overflow-x-auto p-3 sm:p-4">
+                  <div class="grid min-w-[320px] grid-cols-7 text-center text-[11px] font-semibold text-muted-foreground"><div class="py-2">อา</div><div class="py-2">จ</div><div class="py-2">อ</div><div class="py-2">พ</div><div class="py-2">พฤ</div><div class="py-2">ศ</div><div class="py-2">ส</div></div>
+                  <div class="grid grid-cols-7 gap-1 text-center">
+                    <button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 text-muted-foreground/50">30</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">1</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">2</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">3</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">4</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">5</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">6</button>
+                    <button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">7</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">8</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">9</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">10</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">11</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">12</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">13</button>
+                    <button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 bg-primary font-semibold text-primary-foreground hover:bg-primary">14</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">15</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 font-semibold text-primary ring-1 ring-primary/40">16</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">17</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">18</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">19</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">20</button>
+                    <button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">21</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">22</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">23</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">24</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">25</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">26</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">27</button>
+                    <button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">28</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">29</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">30</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 ">31</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 text-muted-foreground/50">1</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 text-muted-foreground/50">2</button><button class="grid h-9 place-items-center rounded-md text-xs transition-colors hover:bg-primary/10 text-muted-foreground/50">3</button>
+                  </div>
+                  <div class="mt-4 border-t border-border pt-3">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="min-w-0 text-xs leading-5"><p class="font-medium text-foreground">14 ธ.ค. 2569</p><p class="mt-0.5 text-muted-foreground">ณัฐกานต์ มีสุข · ลาพักร้อน / ปกรณ์ ใจดี · ลากิจ</p></div>
+                      <div class="flex shrink-0 flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground"><span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-status-success"></span>อนุมัติ</span><span class="inline-flex items-center gap-1.5"><span class="size-2 rounded-full bg-status-warning"></span>รออนุมัติ</span></div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="min-w-0 overflow-hidden rounded-2xl border border-border/80 bg-card" aria-labelledby="leave-request-heading">
+                <div class="flex items-start justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
+                  <div>
+                    <div class="flex flex-wrap items-center gap-2"><h2 id="leave-request-heading" class="text-lg font-medium leading-6">คำขอลา</h2><span class="inline-flex w-fit items-center rounded-sm border border-transparent bg-status-warning/10 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-status-warning">2 รายการ</span></div>
+                    <p class="mt-1 text-xs leading-5 text-muted-foreground">ตรวจสอบคำขอของพนักงานในทีม</p>
+                  </div>
+                  <button class="inline-flex h-10 items-center rounded-md border border-input bg-card px-3 text-xs font-medium hover:bg-secondary">ดูทั้งหมด</button>
+                </div>
+                <div class="flex flex-wrap gap-2 border-b border-border px-4 py-3 sm:px-5">
+                  <button aria-pressed="true" class="inline-flex min-h-9 items-center gap-2 rounded-md border border-primary bg-primary px-3 text-xs font-medium text-primary-foreground">รออนุมัติ <span class="rounded-sm bg-primary-foreground/20 px-1.5 py-0.5 text-[11px] leading-4">2</span></button>
+                  <button aria-pressed="false" class="inline-flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">อนุมัติแล้ว <span class="rounded-sm bg-muted px-1.5 py-0.5 text-[11px] leading-4">1</span></button>
+                  <button aria-pressed="false" class="inline-flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">ไม่อนุมัติ <span class="rounded-sm bg-muted px-1.5 py-0.5 text-[11px] leading-4">0</span></button>
+                </div>
+                <div class="space-y-3 p-3 sm:p-4">
+                  <article class="rounded-xl border border-border bg-card p-3">
+                    <div class="flex items-start gap-3">
+                      <span class="grid size-9 shrink-0 place-items-center rounded-md bg-primary/10 text-xs font-semibold text-primary">ณก</span>
+                      <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2"><strong class="text-sm font-semibold text-foreground">ณัฐกานต์ มีสุข</strong><span class="inline-flex w-fit items-center rounded-sm border border-transparent bg-status-warning/10 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-status-warning">รออนุมัติ</span></div>
+                        <p class="mt-1 text-xs leading-5 text-muted-foreground">ลาพักร้อน · 14–16 ธ.ค. 2569 · 3 วัน</p>
+                        <p class="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">เดินทางต่างจังหวัดกับครอบครัว</p>
+                      </div>
+                    </div>
+                    <div class="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3"><button class="inline-flex h-10 items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground">อนุมัติ</button><button class="inline-flex h-10 items-center justify-center rounded-md border border-input bg-card text-sm font-medium">ไม่อนุมัติ</button></div>
+                  </article>
+                  <article class="rounded-xl border border-border bg-card p-3">
+                    <div class="flex items-start gap-3">
+                      <span class="grid size-9 shrink-0 place-items-center rounded-md bg-primary/10 text-xs font-semibold text-primary">ปก</span>
+                      <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2"><strong class="text-sm font-semibold text-foreground">ปกรณ์ ใจดี</strong><span class="inline-flex w-fit items-center rounded-sm border border-transparent bg-status-warning/10 px-1.5 py-0.5 text-[11px] font-medium leading-4 text-status-warning">รออนุมัติ</span></div>
+                        <p class="mt-1 text-xs leading-5 text-muted-foreground">ลากิจ · 18 ธ.ค. 2569 · 1 วัน</p>
+                        <p class="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">ติดต่อราชการ</p>
+                      </div>
+                    </div>
+                    <div class="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3"><button class="inline-flex h-10 items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground">อนุมัติ</button><button class="inline-flex h-10 items-center justify-center rounded-md border border-input bg-card text-sm font-medium">ไม่อนุมัติ</button></div>
+                  </article>
+                </div>
+              </section>
+            </section>
+
+            <section aria-labelledby="leave-history-heading" class="min-w-0">
+              <div class="mb-3 flex min-w-0 items-start gap-2">
+                <div class="min-w-0">
+                  <h2 id="leave-history-heading" class="hrm-section-title">ประวัติการลา</h2>
+                  <p class="hrm-section-description">รายการคำขอทั้งหมดและสถานะล่าสุด</p>
+                </div>
+              </div>
+              <div class="mb-3 flex flex-wrap gap-2">
+                <button aria-pressed="true" class="inline-flex min-h-9 items-center gap-2 rounded-md border border-primary bg-primary px-3 text-xs font-medium text-primary-foreground">ทั้งหมด <span class="rounded-sm bg-primary-foreground/20 px-1.5 py-0.5 text-[11px] leading-4">4</span></button>
+                <button aria-pressed="false" class="inline-flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">รอจัดการ <span class="rounded-sm bg-muted px-1.5 py-0.5 text-[11px] leading-4">1</span></button>
+                <button aria-pressed="false" class="inline-flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">อนุมัติแล้ว <span class="rounded-sm bg-muted px-1.5 py-0.5 text-[11px] leading-4">2</span></button>
+                <button aria-pressed="false" class="inline-flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">ไม่อนุมัติ <span class="rounded-sm bg-muted px-1.5 py-0.5 text-[11px] leading-4">1</span></button>
+              </div>
+              <div class="overflow-hidden rounded-2xl border border-border/80 bg-card">
+                <div class="overflow-x-auto">
+                  <table class="hrm-data-table min-w-[820px]">
+                    <thead><tr><th scope="col">วันที่ลา</th><th scope="col">ประเภท</th><th scope="col">จำนวนวัน</th><th scope="col">พนักงาน</th><th scope="col">เหตุผล</th><th scope="col">สถานะ</th><th scope="col" class="text-right">จัดการ</th></tr></thead>
+                    <tbody>
+                      <tr><td class="whitespace-nowrap text-xs text-foreground">14–16 ธ.ค. 2569</td><td class="text-xs text-muted-foreground">ลาพักร้อน</td><td class="text-xs text-muted-foreground">3 วัน</td><td class="text-xs text-foreground">ณัฐกานต์ มีสุข</td><td class="min-w-48 text-xs text-muted-foreground">เดินทางต่างจังหวัดกับครอบครัว</td><td><span class="inline-flex w-fit items-center rounded-sm border border-transparent bg-status-warning/10 px-1.5 py-0.5 text-xs font-medium leading-4 text-status-warning">รออนุมัติ</span></td><td class="text-right"><div class="inline-flex gap-1.5"><button class="inline-flex h-8 items-center rounded-md bg-secondary px-2.5 text-xs font-medium">แก้ไข</button><button class="inline-flex h-8 items-center rounded-md bg-destructive px-2.5 text-xs font-medium text-destructive-foreground">ยกเลิก</button></div></td></tr>
+                      <tr><td class="whitespace-nowrap text-xs text-foreground">2 ธ.ค. 2569</td><td class="text-xs text-muted-foreground">ลาป่วย</td><td class="text-xs text-muted-foreground">1 วัน</td><td class="text-xs text-foreground">สมชาย วงศ์ไทย</td><td class="min-w-48 text-xs text-muted-foreground">มีไข้</td><td><span class="inline-flex w-fit items-center rounded-sm border border-transparent bg-status-success/10 px-1.5 py-0.5 text-xs font-medium leading-4 text-status-success">อนุมัติแล้ว</span></td><td class="text-right"><span class="text-xs text-muted-foreground">—</span></td></tr>
+                      <tr><td class="whitespace-nowrap text-xs text-foreground">18 พ.ย. 2569</td><td class="text-xs text-muted-foreground">ลากิจ</td><td class="text-xs text-muted-foreground">1 วัน</td><td class="text-xs text-foreground">ปกรณ์ ใจดี</td><td class="min-w-48 text-xs text-muted-foreground">ติดต่อราชการ</td><td><span class="inline-flex w-fit items-center rounded-sm border border-transparent bg-status-success/10 px-1.5 py-0.5 text-xs font-medium leading-4 text-status-success">อนุมัติแล้ว</span></td><td class="text-right"><span class="text-xs text-muted-foreground">—</span></td></tr>
+                      <tr><td class="whitespace-nowrap text-xs text-foreground">5 พ.ย. 2569</td><td class="text-xs text-muted-foreground">ลาพักร้อน</td><td class="text-xs text-muted-foreground">2 วัน</td><td class="text-xs text-foreground">อรัญญา ศรีทอง</td><td class="min-w-48 text-xs text-muted-foreground">ธุระส่วนตัว</td><td><span class="inline-flex w-fit items-center rounded-sm border border-transparent bg-status-danger/10 px-1.5 py-0.5 text-xs font-medium leading-4 text-status-danger">ไม่อนุมัติ</span></td><td class="text-right"><span class="text-xs text-muted-foreground">—</span></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>

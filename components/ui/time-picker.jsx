@@ -56,7 +56,7 @@ export function TimePicker({
       <div
         role="group"
         aria-labelledby={visibleLabel ? `${baseId}-label` : undefined}
-        className="flex h-12 min-w-0 items-center gap-1.5 rounded-sm border border-input bg-background px-2 text-foreground focus-within:ring-2 focus-within:ring-ring"
+        className="flex h-11 min-w-0 items-center gap-1.5 rounded-md border border-input bg-card px-2 text-foreground transition-colors hover:border-primary/50 focus-within:border-primary focus-within:ring-2 focus-within:ring-ring"
         {...props}
       >
         <RiTimeLine className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

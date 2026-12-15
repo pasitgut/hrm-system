@@ -9,8 +9,8 @@ import {
   RiSendPlaneLine,
   RiShieldCheckLine,
 } from "@remixicon/react";
-import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { Surface } from "@/components/hrm/common";
 
 function resolveStepStates(payroll) {
   const status = payroll?.workflow?.status ?? "review";
@@ -75,7 +75,7 @@ export function PayrollStepper({ payroll }) {
   const steps = resolveStepStates(payroll);
 
   return (
-    <Card className="p-4">
+    <Surface variant="panel" className="p-4">
       <div className="overflow-x-auto">
         <ol
           aria-label="ขั้นตอนการทำเงินเดือนประจำงวด"
@@ -138,6 +138,6 @@ export function PayrollStepper({ payroll }) {
           })}
         </ol>
       </div>
-    </Card>
+    </Surface>
   );
 }

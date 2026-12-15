@@ -6,7 +6,7 @@ import { RiImageLine } from "@remixicon/react";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/badge";
 import { formatDateRange, formatDays, statusColor } from "@/components/hrm/leave/leaveStatus";
-import { cn } from "@/lib/utils";
+import { EmptyState, FeedbackBanner, FilterBar, FilterButton, SkeletonRows, Surface } from "@/components/hrm/common";
 import { canApproveLeave } from "@/lib/auth/permissions";
 const APPROVAL_FILTERS = [
   { code: "pending", label: "รออนุมัติ" },
@@ -16,7 +16,7 @@ const APPROVAL_FILTERS = [
 
 function RequestItem({ item, canApprove, busy, onDecision }) {
   return (
-    <article className="rounded-lg border border-border p-3 sm:p-4">
+    <Surface as="article" padded="sm">
       <div className="flex items-start gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary" aria-hidden="true">
           {item.employeeName?.trim().slice(0, 2) || "พน"}
@@ -53,7 +53,7 @@ function RequestItem({ item, canApprove, busy, onDecision }) {
           </Button>
         </div>
       ) : null}
-    </article>
+    </Surface>
   );
 }
 
@@ -89,7 +89,7 @@ export function LeaveRequestPanel({ items = [], loading = false, permissions = [
   }
 
   return (
-    <section className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-sm" aria-labelledby="leave-request-panel-heading">
+    <Surface aria-labelledby="leave-request-panel-heading">
       <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -111,30 +111,21 @@ export function LeaveRequestPanel({ items = [], loading = false, permissions = [
         ) : null}
       </div>
       {canApprove ? (
-        <div role="group" aria-label="กรองสถานะคำขอลา" className="flex flex-wrap gap-2 border-b border-border px-4 py-3 sm:px-5">
-          {APPROVAL_FILTERS.map((filter) => {
-            const selected = statusFilter === filter.code;
-            const count = items.filter((item) => item.statusCode === filter.code).length;
-            return (
-              <button
-                type="button"
-                aria-pressed={selected}
-                key={filter.code}
-                onClick={() => setStatusFilter(filter.code)}
-                className={cn(
-                  "inline-flex min-h-10 items-center gap-2 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  selected ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-              >
-                {filter.label}
-                <span className={cn("rounded-full px-1.5 py-0.5 text-[11px]", selected ? "bg-background/15 text-current" : "bg-muted text-muted-foreground")}>{count}</span>
-              </button>
-            );
-          })}
-        </div>
+        <FilterBar label="กรองสถานะคำขอลา" className="border-b border-border px-4 py-3 sm:px-5">
+          {APPROVAL_FILTERS.map((filter) => (
+            <FilterButton
+              key={filter.code}
+              selected={statusFilter === filter.code}
+              count={items.filter((item) => item.statusCode === filter.code).length}
+              onClick={() => setStatusFilter(filter.code)}
+            >
+              {filter.label}
+            </FilterButton>
+          ))}
+        </FilterBar>
       ) : null}
       <div className="space-y-3 p-3 sm:p-4">
-        {error ? <p role="alert" className="rounded-md bg-status-danger/10 px-3 py-2 text-xs leading-5 text-status-danger">{error}</p> : null}
+        {error ? <FeedbackBanner tone="danger">{error}</FeedbackBanner> : null}
         {visibleItems.map((item) => (
           <RequestItem
             key={item.id}
@@ -144,20 +135,20 @@ export function LeaveRequestPanel({ items = [], loading = false, permissions = [
             onDecision={decide}
           />
         ))}
-        {loading ? <p className="py-8 text-center text-xs text-muted-foreground">กำลังโหลดคำขอลา...</p> : null}
+        {loading ? <SkeletonRows rows={3} /> : null}
         {!loading && visibleItems.length === 0 ? (
-          <p className="py-10 text-center text-xs leading-5 text-muted-foreground">
-            {canApprove
+          <EmptyState
+            title={canApprove
               ? statusFilter === "pending"
                 ? "ไม่มีคำขอที่รออนุมัติ"
                 : statusFilter === "approved"
                   ? "ยังไม่มีคำขอที่อนุมัติแล้ว"
                   : "ยังไม่มีคำขอที่ไม่อนุมัติ"
               : "ยังไม่มีประวัติคำขอลา"}
-          </p>
+          />
         ) : null}
       </div>
-    </section>
+    </Surface>
   );
 }
 

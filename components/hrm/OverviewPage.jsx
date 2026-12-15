@@ -37,19 +37,21 @@ function QuickLinks({ permissions }) {
   ];
 
   return (
-    <nav aria-label="ทางลัด" className="divide-y divide-border border-y border-border">
+    <nav aria-label="ทางลัด" className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
       {items.map(({ label, description, icon: Icon, href }) => (
         <Link
           href={href}
           key={href}
-          className="group flex min-h-14 items-center gap-3 py-2 transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="group flex min-h-16 items-center gap-3 px-4 py-3 transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
-          <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="grid size-9 shrink-0 place-items-center rounded-md bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+            <Icon className="size-4" aria-hidden="true" />
+          </span>
           <span className="min-w-0 flex-1">
             <strong className="block text-sm font-medium text-foreground">{label}</strong>
             <span className="block text-xs text-muted-foreground">{description}</span>
           </span>
-          <RiArrowRightLine className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          <RiArrowRightLine className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" aria-hidden="true" />
         </Link>
       ))}
     </nav>
@@ -68,7 +70,6 @@ export default function OverviewPage() {
   return (
     <div className="hrm-page">
       <PageHeader
-        eyebrow="HRM · พื้นที่ทำงาน"
         title="ภาพรวม"
         description="ติดตามสิทธิ์วันลาและไปยังงานที่ต้องทำได้จากจุดเดียว"
         actions={canOpenReports || canRequestOt || canRequestLeave ? (

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { HrmDialog } from "@/components/hrm/HrmDialog";
+import { EmptyState, FeedbackBanner, SkeletonRows, Surface } from "@/components/hrm/common";
 import { cx } from "@/utils/cx";
 
 // Generic CRUD tab for settings/master-data resources. Leave types keep their
@@ -226,20 +227,13 @@ export function ResourceTab({
           {addLabel}
         </Button>
       </div>
-      {notice ? (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-xs font-medium leading-5 text-primary">
-          <span>{notice}</span>
-          <Button size="xs" variant="ghost" onClick={() => setNotice("")}>
-            ปิด
-          </Button>
-        </div>
-      ) : null}
-      {loadError ? <p className="text-xs leading-5 text-status-danger">{loadError}</p> : null}
-      <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+      {notice ? <FeedbackBanner tone="success" onDismiss={() => setNotice("")}>{notice}</FeedbackBanner> : null}
+      {loadError ? <FeedbackBanner tone="danger">{loadError}</FeedbackBanner> : null}
+      <Surface>
         {loading ? (
-          <p className="p-10 text-center text-xs leading-5 text-muted-foreground">กำลังโหลดข้อมูล...</p>
+          <SkeletonRows rows={4} className="p-4" />
         ) : sortedItems.length === 0 ? (
-          <p className="p-10 text-center text-xs leading-5 text-muted-foreground">{emptyLabel}</p>
+          <EmptyState title={emptyLabel} />
         ) : (
           <ul className="divide-y divide-border">
             {sortedItems.map((item) => (
@@ -288,7 +282,7 @@ export function ResourceTab({
             ))}
           </ul>
         )}
-      </div>
+      </Surface>
       <HrmDialog
         open={dialogOpen}
         onClose={closeDialog}

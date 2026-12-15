@@ -1,5 +1,6 @@
 "use client";
 
+import { Surface } from "@/components/hrm/common";
 import { withCustomLeaveTypes } from "@/components/hrm/leave/leaveTypes";
 import { formatDays } from "@/components/hrm/leave/leaveStatus";
 import { cn } from "@/lib/utils";
@@ -50,7 +51,7 @@ function MonthlyLeaveChart({ year, items }) {
   const maxDays = Math.max(1, ...months.map((month) => month.total));
 
   return (
-    <section className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5" aria-labelledby="leave-monthly-heading">
+    <Surface padded aria-labelledby="leave-monthly-heading">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id="leave-monthly-heading" className="text-base font-semibold leading-6 text-foreground">วันลารายเดือนตามประเภท</h2>
@@ -91,7 +92,7 @@ function MonthlyLeaveChart({ year, items }) {
         </div>
       </div>
       {items.length === 0 ? <p className="mt-2 text-xs leading-5 text-muted-foreground">ยังไม่มีข้อมูลการลาในปีนี้</p> : null}
-    </section>
+    </Surface>
   );
 }
 
@@ -102,7 +103,7 @@ function RequestStatusSummary({ items }) {
   }));
 
   return (
-    <section className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5" aria-labelledby="leave-status-heading">
+    <Surface padded aria-labelledby="leave-status-heading">
       <h2 id="leave-status-heading" className="text-base font-semibold leading-6 text-foreground">สถานะคำขอ</h2>
       <p className="mt-1 text-xs leading-5 text-muted-foreground">สรุปคำขอที่เริ่มต้นในปีนี้</p>
       <div className="mt-4 divide-y divide-border">
@@ -115,7 +116,7 @@ function RequestStatusSummary({ items }) {
           </div>
         ))}
       </div>
-    </section>
+    </Surface>
   );
 }
 
