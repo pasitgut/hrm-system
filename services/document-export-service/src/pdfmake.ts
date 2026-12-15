@@ -12,7 +12,7 @@ type PdfMakeServer = {
 const engine = pdfMake as unknown as PdfMakeServer;
 let configured = false;
 
-export const ASSETS_DIR = path.resolve(import.meta.dir, "../assets");
+export const ASSETS_DIR = path.resolve(import.meta.dirname, "../assets");
 
 const OT_PDF_TABLE_LAYOUT = {
   hLineWidth: () => 0.5,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 import { handleGatewayRequest, handleScheduledCron, type GatewayEnv } from "../src/index";
 import { resolveRoute } from "../src/routes";
 

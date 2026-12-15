@@ -19,12 +19,12 @@ async function readFirst(candidates: string[]): Promise<Buffer> {
 export async function reportHtml(data: MeetingData, scores: boolean) {
   const [font, logo] = await Promise.all([
     readFirst([
-      path.join(import.meta.dir, "../../assets/fonts/Prompt-Regular.ttf"),
+      path.join(import.meta.dirname, "../../assets/fonts/Prompt-Regular.ttf"),
       path.join(process.cwd(), "public/fonts/Prompt-Regular.ttf"),
       path.join(process.cwd(), "services/meeting-service/assets/fonts/Prompt-Regular.ttf"),
     ]),
     readFirst([
-      path.join(import.meta.dir, "../../assets/images/thome-inspector-logo.jpg"),
+      path.join(import.meta.dirname, "../../assets/images/thome-inspector-logo.jpg"),
       path.join(process.cwd(), "public/images/thome-inspector-logo.jpg"),
       path.join(process.cwd(), "services/meeting-service/assets/images/thome-inspector-logo.jpg"),
     ]),

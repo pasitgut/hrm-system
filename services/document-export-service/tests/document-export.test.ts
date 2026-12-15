@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 import { createDocumentExportApp } from "../src/app";
 
 const INTERNAL_SECRET = "export-test-secret";

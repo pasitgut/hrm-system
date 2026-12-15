@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "vitest";
 import { createLineBotApp } from "../src/app";
 import { LINE_ADMIN_TABLES } from "../src/admin";
 import { isLeaveChangedEvent } from "../src/line/outbox";

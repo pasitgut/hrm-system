@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "vitest";
 import { createMeetingApp } from "../src/app";
 import {
   feedbackImageStoragePath,
@@ -85,7 +85,7 @@ describe("meeting-service (Phase 4)", () => {
     const body = JSON.parse(String(calls[0].init?.body)) as Record<string, unknown>;
     expect(body.scope).toBe("feedback");
     expect(body.publicId).toBe("11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222");
-    expect(String(body.source)).toStartWith("data:image/jpeg;base64,");
+    expect(String(body.source).startsWith("data:image/jpeg;base64,")).toBe(true);
   });
 
   it("fetches the employee directory from hrm-core-api instead of SQL joins", async () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 import bcrypt from "bcryptjs";
 import { extractCookieValue } from "@hrm/auth";
 import { createHrmCoreApp } from "../src/app";

@@ -10,9 +10,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@hrm/auth": "workspace:*",
-    "@hrm/db-schema": "workspace:*",
+    "@hrm/auth": "*",
+    "@hrm/db-schema": "*",
     "drizzle-orm": "^0.45.3",
-    "@hrm/line-domain": "workspace:*"
+    "@hrm/line-domain": "*"
   }
 }

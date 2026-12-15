@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 import { MemoryCacheStore } from "../src/cache";
 import { CircuitBreaker } from "../src/circuit-breaker";
 import { createCheckerApp } from "../src/app";
@@ -207,12 +207,12 @@ describe("checker-service", () => {
     const mockFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.endsWith("/adminlogin")) {
-        await Bun.sleep(15);
+        await new Promise((resolve) => setTimeout(resolve, 15));
         return new Response("ok", { status: 200, headers: { "set-cookie": "ci_session=shared; Path=/" } });
       }
       if (url.endsWith("/adminlogin/admin_login")) {
         loginCount += 1;
-        await Bun.sleep(15);
+        await new Promise((resolve) => setTimeout(resolve, 15));
         return new Response(null, { status: 302, headers: { location: "/home" } });
       }
       const form = new URLSearchParams(String(init?.body ?? ""));
