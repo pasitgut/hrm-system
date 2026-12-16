@@ -85,7 +85,7 @@ function LeaveAgendaButton({ item, tone, onOpen }) {
   );
 }
 
-export function LeaveCalendarView({ items = [], isTeamView = false, onEdit, onUpdated }) {
+export function LeaveCalendarView({ items = [], isTeamView = false, onEdit = undefined, onUpdated = undefined }) {
   const { employeeId, permissions = [] } = useHrmRole() ?? {};
   const canApprove = canApproveLeave(permissions);
   const canManageOwn = canManageOwnLeaveRequests(permissions);

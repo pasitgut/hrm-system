@@ -217,7 +217,7 @@ function OtWeekGrid({ dates, itemsByDate, loading, onOpen }) {
   );
 }
 
-export function OtCalendarView({ refreshKey = 0, eyebrow = "ตารางเวลาทำงาน", title = "ปฏิทิน OT", onEdit, onUpdated }) {
+export function OtCalendarView({ refreshKey = 0, eyebrow = "ตารางเวลาทำงาน", title = "ปฏิทิน OT", onEdit = undefined, onUpdated = undefined }) {
   const user = useHrmRole() ?? {};
   const permissions = user.permissions ?? [];
   const employeeId = user.employeeId;
